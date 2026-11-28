@@ -2632,39 +2632,6 @@ export async function updateCareersContent(
   return updated;
 }
 
-const DEFAULT_CAREER_APPLICATIONS: CareerApplication[] = [
-  {
-    id: 'app-1',
-    careerId: 'job-1',
-    careerTitle: 'Senior Full-Stack Engineer (Fintech & WhatsApp Cloud API)',
-    fullName: 'Peter Mwangi',
-    email: 'pmwangi@gmail.com',
-    phone: '+254 712 334 455',
-    location: 'Nairobi, Kenya',
-    linkedinUrl: 'https://linkedin.com/in/petermwangi',
-    submittedAt: '2026-11-10T14:20:00Z',
-    status: 'new',
-    consentAgreed: true,
-    coverLetter:
-      '4 years experience integrating Safaricom Daraja API and Meta Cloud API at a regional payments gateway in Nairobi.',
-  },
-  {
-    id: 'app-2',
-    careerId: 'job-2',
-    careerTitle: 'Kenya Customer Success & M-Pesa Onboarding Lead',
-    fullName: 'Naomi Chepkemoi',
-    email: 'naomi.chep@outlook.com',
-    phone: '+254 722 889 900',
-    location: 'Nairobi, Kenya',
-    linkedinUrl: 'https://linkedin.com/in/naomichep',
-    submittedAt: '2026-11-11T10:15:00Z',
-    status: 'reviewed',
-    consentAgreed: true,
-    coverLetter:
-      'Experienced onboarding 150+ Kenyan retail shops onto electronic POS and mobile till solutions.',
-  },
-];
-
 /**
  * Submit candidate job application
  */
