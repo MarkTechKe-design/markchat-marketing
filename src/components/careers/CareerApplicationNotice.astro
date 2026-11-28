@@ -19,15 +19,11 @@ const { kind = 'role' } = Astro.props;
     Recruitment currently closed
   </div>
   <h3 class="text-lg font-bold tracking-tight">
-    {
-      kind === 'talent'
-        ? 'General applications are closed'
-        : 'No open applications at the moment'
-    }
+    {kind === 'talent' ? 'General applications are closed' : 'No open applications at the moment'}
   </h3>
   <p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-    We're not currently accepting applications. Thank you for your interest in MarkChat.
-    Please check back here for future opportunities.
+    We're not currently accepting applications. Thank you for your interest in MarkChat. Please
+    check back here for future opportunities.
   </p>
   <p class="mt-4 text-sm text-slate-600 dark:text-slate-300">
     For general recruitment questions (please don't send CV attachments), contact

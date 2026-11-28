@@ -72,14 +72,23 @@ export default {
       if (!roleResponse.ok) {
         return new Response('Position unavailable', {
           status: 404,
-          headers: { 'Content-Type': 'text/plain; charset=utf-8',
-            'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },
+          headers: {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'Cache-Control': 'no-store',
+            'X-Robots-Tag': 'noindex',
+          },
         });
       }
-      const data = await roleResponse.json() as {
+      const data = (await roleResponse.json()) as {
         success: boolean;
-        role?: { title?: string; description?: string; applicationDeadline?: string;
-          postedDate?: string; slug?: string; location?: string };
+        role?: {
+          title?: string;
+          description?: string;
+          applicationDeadline?: string;
+          postedDate?: string;
+          slug?: string;
+          location?: string;
+        };
       };
       const role = data.role;
       if (!role || typeof role.title !== 'string' || typeof role.description !== 'string') {
@@ -89,8 +98,11 @@ export default {
       const template = await env.ASSETS.fetch(assetRequest);
       if (!template.ok) return new Response('Careers template unavailable', { status: 503 });
       const escapeHtml = (value: string) =>
-        value.replace(/[&<>"']/g, (ch) =>
-          ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] || '');
+        value.replace(
+          /[&<>"']/g,
+          (ch) =>
+            ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] || ''
+        );
       const title = escapeHtml(role.title) + ' — MarkChat Careers';
       const schema = {
         '@context': 'https://schema.org',
@@ -106,12 +118,17 @@ export default {
         },
         jobLocation: {
           '@type': 'Place',
-          address: { '@type': 'PostalAddress', addressCountry: 'KE',
-            addressLocality: role.location || 'Kenya' },
+          address: {
+            '@type': 'PostalAddress',
+            addressCountry: 'KE',
+            addressLocality: role.location || 'Kenya',
+          },
         },
       };
-      const jobPostingScript = '<script type="application/ld+json">' +
-        JSON.stringify(schema).replace(/</g, '\\u003c') + '</script>';
+      const jobPostingScript =
+        '<script type="application/ld+json">' +
+        JSON.stringify(schema).replace(/</g, '\\u003c') +
+        '</script>';
       let html = await template.text();
       html = html.replace(new RegExp('<title>[^<]*</title>', 'i'), '<title>' + title + '</title>');
       html = html.replace(new RegExp('<meta\\s+name="robots"[^>]*>', 'i'), '');

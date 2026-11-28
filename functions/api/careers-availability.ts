@@ -1,7 +1,4 @@
-import {
-  trustedHttpsBase,
-  type EdgeContext,
-} from '../../src/lib/server/edge-security.ts';
+import { trustedHttpsBase, type EdgeContext } from '../../src/lib/server/edge-security.ts';
 
 // This endpoint intentionally fails closed. It never assumes a static Astro
 // build or seeded CMS job listing represents a live vacancy.
@@ -37,8 +34,10 @@ export async function onRequestGet({ env }: EdgeContext): Promise<Response> {
       throw new Error('Invalid recruitment policy');
     const policy = candidate as Record<string, unknown>;
     const ready = policy.portalReady === true;
-    const recruiting = ready && policy.recruitmentOpen === true && policy.acceptingApplications === true;
-    const talent = recruiting && policy.talentPoolOpen === true && policy.acceptingTalentPool === true;
+    const recruiting =
+      ready && policy.recruitmentOpen === true && policy.acceptingApplications === true;
+    const talent =
+      recruiting && policy.talentPoolOpen === true && policy.acceptingTalentPool === true;
     return new Response(
       JSON.stringify({
         recruitmentOpen: recruiting,
@@ -47,7 +46,7 @@ export async function onRequestGet({ env }: EdgeContext): Promise<Response> {
         acceptingTalentPool: talent,
         portalReady: ready,
       }),
-      { status: 200, headers: noStoreHeaders },
+      { status: 200, headers: noStoreHeaders }
     );
   } catch {
     return new Response(JSON.stringify(CLOSED), { status: 200, headers: noStoreHeaders });

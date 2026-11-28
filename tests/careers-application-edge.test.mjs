@@ -1,10 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  listPublicRoles,
-  getPublicRole,
-  submitApplication,
-} from '../functions/api/careers.ts';
+import { listPublicRoles, getPublicRole, submitApplication } from '../functions/api/careers.ts';
 
 const env = { CONTROL_PLANE_API_URL: 'https://api.example.co.ke' };
 const get = () => new Request('https://markchat.co.ke/api/careers/roles');

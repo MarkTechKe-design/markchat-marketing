@@ -69,7 +69,8 @@ export async function submitApplication(context: EdgeContext): Promise<Response>
   let data: unknown;
   try {
     data = await readJson(context.request, 7_300_000);
-    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid application');
+    if (!data || typeof data !== 'object' || Array.isArray(data))
+      throw new Error('Invalid application');
   } catch {
     return httpJson({ success: false, error: 'Invalid application or document size' }, 400);
   }
@@ -83,15 +84,26 @@ export async function submitApplication(context: EdgeContext): Promise<Response>
       body: JSON.stringify(data),
     });
     const body: unknown = await response.json().catch(() => null);
-    if (response.status === 201 && body && typeof body === 'object' &&
-        !Array.isArray(body) && (body as Record<string, unknown>).success === true &&
-        typeof (body as Record<string, unknown>).id === 'string') {
+    if (
+      response.status === 201 &&
+      body &&
+      typeof body === 'object' &&
+      !Array.isArray(body) &&
+      (body as Record<string, unknown>).success === true &&
+      typeof (body as Record<string, unknown>).id === 'string'
+    ) {
       return httpJson(body, 201);
     }
-    if (response.status === 403 || response.status === 400 || response.status === 413 ||
-        response.status === 429) {
-      return httpJson({ success: false, error: 'Applications are closed or the submission was invalid' },
-        response.status);
+    if (
+      response.status === 403 ||
+      response.status === 400 ||
+      response.status === 413 ||
+      response.status === 429
+    ) {
+      return httpJson(
+        { success: false, error: 'Applications are closed or the submission was invalid' },
+        response.status
+      );
     }
     return httpJson({ success: false, error: 'Application could not be confirmed' }, 503);
   } catch {

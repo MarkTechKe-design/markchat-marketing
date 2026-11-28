@@ -165,15 +165,17 @@ test('Careers CMS — Public build defaults to closed recruitment with no demo j
   assert.doesNotMatch(html, /Secure application portal in preparation/i);
   assert.doesNotMatch(html, /Talent Pool applications will reopen soon/i);
 
-  const seededRole = path.join(distDir, 'careers', 'senior-full-stack-engineer-fintech', 'index.html');
+  const seededRole = path.join(
+    distDir,
+    'careers',
+    'senior-full-stack-engineer-fintech',
+    'index.html'
+  );
   assert.equal(fs.existsSync(seededRole), false, 'seeded role pages must not publish as vacancies');
 });
 
 test('Careers CMS — Live dev server returns HTTP 200 for careers routes', async () => {
-  const routes = [
-    'http://localhost:4321/careers',
-    'http://localhost:4321/dashboard/careers',
-  ];
+  const routes = ['http://localhost:4321/careers', 'http://localhost:4321/dashboard/careers'];
 
   for (const url of routes) {
     try {
