@@ -7,7 +7,6 @@ import {
   fetchCareerBySlug,
   fetchCareersContent,
   submitCareerApplication,
-  fetchCareerApplications,
   updateCareerApplicationStatus,
   upsertCareer,
 } from '../src/lib/cms-api.ts';
