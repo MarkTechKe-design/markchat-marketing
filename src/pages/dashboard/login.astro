@@ -98,7 +98,7 @@ const bridgeApiUrl = import.meta.env.PUBLIC_BRIDGE_API_URL || 'http://localhost:
       </div>
 
       <!-- Interactive Passkey Form -->
-      <form id="cms-login-form" class="space-y-4">
+      <form id="cms-login-form" method="post" class="space-y-4" data-bridge-api-url={bridgeApiUrl}>
         <div>
           <label
             for="admin-passkey"
@@ -161,18 +161,19 @@ const bridgeApiUrl = import.meta.env.PUBLIC_BRIDGE_API_URL || 'http://localhost:
   </div>
 </BaseLayout>
 
-<script is:inline define:vars={{ bridgeApiUrl }}>
+<script>
+  import { cmsMountPrefix, getCmsLoginDestination } from '@/lib/cms-navigation';
+
   document.addEventListener('DOMContentLoaded', () => {
     const urlParams = new URLSearchParams(window.location.search);
-    const mounted = window.location.pathname.startsWith('/_cms/dashboard');
-    const cmsApiBase = mounted ? '/_cms' : bridgeApiUrl;
     const logoutAlert = document.getElementById('logout-alert');
     const errorAlert = document.getElementById('error-alert');
     const errorText = document.getElementById('error-text');
-    const form = document.getElementById('cms-login-form');
-    const passkeyInput = document.getElementById('admin-passkey');
+    const form = document.querySelector<HTMLFormElement>('#cms-login-form');
+    const cmsApiBase = cmsMountPrefix(window.location.pathname) || form?.dataset.bridgeApiUrl;
+    const passkeyInput = document.querySelector<HTMLInputElement>('#admin-passkey');
     const toggleBtn = document.getElementById('toggle-visibility');
-    const submitBtn = document.getElementById('submit-btn');
+    const submitBtn = document.querySelector<HTMLButtonElement>('#submit-btn');
     const submitBtnText = document.getElementById('submit-btn-text');
 
     if (urlParams.get('logout') === '1') {
@@ -188,13 +189,13 @@ const bridgeApiUrl = import.meta.env.PUBLIC_BRIDGE_API_URL || 'http://localhost:
       });
     }
 
-    function showError(msg) {
+    function showError(msg: string) {
       if (errorText) errorText.textContent = msg;
       if (errorAlert) errorAlert.style.display = 'flex';
       if (passkeyInput) passkeyInput.select();
     }
 
-    if (form) {
+    if (form && passkeyInput && cmsApiBase) {
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const entered = passkeyInput.value.trim();
@@ -222,14 +223,10 @@ const bridgeApiUrl = import.meta.env.PUBLIC_BRIDGE_API_URL || 'http://localhost:
               return;
             }
             sessionStorage.setItem('markchat_admin_token', token);
-            const requested = urlParams.get('redirect');
-            const allowed =
-              requested &&
-              !requested.startsWith('//') &&
-              /^\/(?:_cms\/)?dashboard(?:\/|\?|$)/.test(requested);
-            let destination = allowed ? requested : '/dashboard';
-            if (mounted && !destination.startsWith('/_cms/')) destination = '/_cms' + destination;
-            if (!mounted && destination.startsWith('/_cms/')) destination = destination.slice(5);
+            const destination = getCmsLoginDestination(
+              urlParams.get('redirect'),
+              window.location.pathname
+            );
             window.location.assign(destination);
           } else {
             const errData = await response.json().catch(() => ({}));

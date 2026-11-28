@@ -42,28 +42,14 @@ test('CMS Architecture & Security Boundary Verification', async (t) => {
     );
   });
 
-  await t.test(
-    'DashboardLayout guards /dashboard and /dashboardMain against unauthenticated access',
-    () => {
-      const layoutContent = fs.readFileSync(DASHBOARD_LAYOUT_PATH, 'utf8');
-      assert.match(layoutContent, /noindex=\{true\}/i, 'DashboardLayout mandates noindex');
-      assert.match(
-        layoutContent,
-        /cmsPath\.startsWith\('\/dashboard'\)/i,
-        'Guards /dashboard paths'
-      );
-      assert.match(
-        layoutContent,
-        /cmsPath\.startsWith\('\/dashboardMain'\)/i,
-        'Guards /dashboardMain paths'
-      );
-      assert.match(
-        layoutContent,
-        /window\.location\.href\s*=\s*prefix\s*\+\s*'\/dashboard\/login\?redirect='/i,
-        'Redirects unauthenticated visits to login'
-      );
-    }
-  );
+  await t.test('DashboardLayout is noindex and initializes the CMS navigation guard', () => {
+    const layoutContent = fs.readFileSync(DASHBOARD_LAYOUT_PATH, 'utf8');
+    assert.match(layoutContent, /noindex=\{true\}/i, 'DashboardLayout mandates noindex');
+    assert.match(
+      layoutContent,
+      /initializeCmsDashboard\(document, window\.location, window\.sessionStorage\)/
+    );
+  });
 
   await t.test('Robots.txt and Sitemap disallow and exclude /dashboard/ and /dashboardMain', () => {
     const robotsContent = fs.readFileSync(ROBOTS_TXT_PATH, 'utf8');

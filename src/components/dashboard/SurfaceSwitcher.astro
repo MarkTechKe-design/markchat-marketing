@@ -1,0 +1,77 @@
+---
+import { surfaceConfigFromEnv } from '@/shared/surface-navigation.mjs';
+
+// These operator-configured destinations are validated before being rendered.
+const urls = surfaceConfigFromEnv({
+  CORE_PUBLIC_URL: import.meta.env.CORE_PUBLIC_URL,
+  CONTROL_PLANE_PUBLIC_URL: import.meta.env.CONTROL_PLANE_PUBLIC_URL,
+  MARKETING_CMS_PUBLIC_URL: import.meta.env.MARKETING_CMS_PUBLIC_URL,
+  CONTROL_PLANE_PORT: import.meta.env.CONTROL_PLANE_PORT,
+  PUBLIC_CORE_URL: import.meta.env.PUBLIC_CORE_URL,
+  PUBLIC_CONTROL_PLANE_URL: import.meta.env.PUBLIC_CONTROL_PLANE_URL,
+  PUBLIC_MARKETING_URL: import.meta.env.PUBLIC_MARKETING_URL,
+  PUBLIC_CONTROL_PLANE_PORT: import.meta.env.PUBLIC_CONTROL_PLANE_PORT,
+});
+---
+
+<nav
+  class="surface-switcher"
+  data-cms-surface-switcher
+  data-core-url={urls.coreUrl}
+  data-control-plane-url={urls.controlPlaneUrl}
+  data-marketing-cms-url={urls.marketingCmsUrl}
+  data-control-plane-port={urls.controlPlanePort}
+  aria-label="Super Admin applications"
+  hidden
+>
+</nav>
+
+<style>
+  .surface-switcher {
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+    padding: 0.375rem 0.75rem;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .surface-switcher:not([hidden]) {
+    display: flex;
+  }
+
+  .surface-switcher :global(a) {
+    border-radius: 0.375rem;
+    color: #334155;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.5rem;
+    text-decoration: none;
+  }
+
+  .surface-switcher :global(a:hover) {
+    background: var(--color-background);
+  }
+
+  .surface-switcher :global(a[aria-current='page']) {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+
+  .surface-switcher :global(a:focus-visible) {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+
+  :global(.dark) .surface-switcher :global(a) {
+    color: #e2e8f0;
+  }
+
+  :global(.dark) .surface-switcher :global(a[aria-current='page']) {
+    background: #1e3a5f;
+    color: #bfdbfe;
+  }
+
+  :global(.dark) .surface-switcher :global(a:focus-visible) {
+    outline-color: #93c5fd;
+  }
+</style>

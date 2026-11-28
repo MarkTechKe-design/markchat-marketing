@@ -22,40 +22,13 @@
  */
 
 import { Icon } from 'astro-icon/components';
-import { dashboardNavigation } from '../../config/dashboard-navigation';
+import { dashboardNavigation, type DashboardNavItem } from '../../config/dashboard-navigation';
+import { normalizeDashboardPath } from '@/lib/cms-navigation';
 
-// Get current path for active state
-const currentPath = Astro.url.pathname;
+const currentPath = normalizeDashboardPath(Astro.url.pathname);
 
-const ROUTE_ALIASES: Record<string, string> = {
-  '/dashboardMain': '/dashboard',
-  '/dashboardMain/': '/dashboard',
-  '/dashboard/pricingManage': '/dashboard/pricing',
-  '/dashboard/pricingManage/': '/dashboard/pricing',
-  '/dashboard/featuresManage': '/dashboard/features',
-  '/dashboard/featuresManage/': '/dashboard/features',
-  '/dashboard/blogManage': '/dashboard/blog',
-  '/dashboard/blogManage/': '/dashboard/blog',
-  '/dashboard/careersManage': '/dashboard/careers',
-  '/dashboard/careersManage/': '/dashboard/careers',
-  '/dashboard/faqsUpdate': '/dashboard/faqs',
-  '/dashboard/faqsUpdate/': '/dashboard/faqs',
-  '/dashboard/leadsReview': '/dashboard/leads',
-  '/dashboard/leadsReview/': '/dashboard/leads',
-  '/dashboard/legalManage': '/dashboard/legal',
-  '/dashboard/legalManage/': '/dashboard/legal',
-};
-
-/**
- * Check if a navigation item or its children are active
- */
-function isActive(href: string, children?: any[]): boolean {
-  const normalizedPath = ROUTE_ALIASES[currentPath] || currentPath;
-  if (normalizedPath === href) return true;
-  if (children) {
-    return children.some((child) => normalizedPath === child.href);
-  }
-  return false;
+function isActive(href: string, children?: DashboardNavItem[]): boolean {
+  return currentPath === href || Boolean(children?.some((child) => currentPath === child.href));
 }
 ---
 
