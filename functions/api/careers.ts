@@ -11,7 +11,13 @@ function upstreamUrl(context: EdgeContext, suffix: string): URL | null {
   return base ? new URL('/api/public/careers/' + suffix, base) : null;
 }
 
-async function fetchUpstream(url: URL, options: RequestInit = {}): Promise<Response> {
+type UpstreamOptions = {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+};
+
+async function fetchUpstream(url: URL, options: UpstreamOptions = {}): Promise<Response> {
   return fetch(url.toString(), {
     redirect: 'error',
     signal: AbortSignal.timeout(options.method === 'POST' ? 30_000 : 3_000),
