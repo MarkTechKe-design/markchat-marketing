@@ -22,6 +22,8 @@
  */
 
 import { Icon } from 'astro-icon/components';
+import BrandImage from '@components/common/BrandImage.astro';
+import { siteConfig } from '@/config';
 import { dashboardNavigation, type DashboardNavItem } from '../../config/dashboard-navigation';
 import { normalizeDashboardPath } from '@/lib/cms-navigation';
 
@@ -46,9 +48,9 @@ function isActive(href: string, children?: DashboardNavItem[]): boolean {
   <div class="mobile-nav-inner">
     <!-- Header with Close Button -->
     <div class="mobile-nav-header">
-      <a href="/dashboard" class="mobile-nav-logo">
-        <Icon name="lucide:layout-dashboard" class="mobile-nav-logo-icon" />
-        <span class="mobile-nav-logo-text">MarkChat CMS</span>
+      <a href="/dashboard" class="mobile-nav-logo" aria-label={`${siteConfig.name} CMS home`}>
+        <BrandImage class="h-6 w-auto max-w-[110px]" alt="" />
+        <span class="mobile-nav-logo-text">CMS</span>
       </a>
       <button id="mobile-nav-close" class="mobile-nav-close-btn" aria-label="Close navigation">
         <Icon name="lucide:x" class="close-icon" />
@@ -195,13 +197,6 @@ function isActive(href: string, children?: DashboardNavItem[]): boolean {
     color: var(--color-text, #000);
     font-weight: 600;
     font-size: 1.125rem;
-  }
-
-  .mobile-nav-logo-icon {
-    width: 1.5rem;
-    height: 1.5rem;
-    flex-shrink: 0;
-    color: var(--color-primary, #6366f1);
   }
 
   .mobile-nav-logo-text {

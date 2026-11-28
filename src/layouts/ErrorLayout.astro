@@ -1,4 +1,5 @@
 ---
+import BrandHead from '@components/common/BrandHead.astro';
 import '../styles/global.css';
 import { siteConfig } from '@/config';
 
@@ -11,22 +12,27 @@ const { title, description } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en-KE">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <BrandHead />
     <title>{title} | {siteConfig.name}</title>
     <meta name="description" content={description} />
     <script is:inline>
       (function () {
-        const stored = localStorage.getItem('theme');
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        const theme = stored || (prefersDark ? 'dark' : 'light');
-        if (theme === 'dark') {
-          document.documentElement.classList.add('dark');
+        let stored = null;
+        try {
+          stored = localStorage.getItem('theme');
+        } catch {
+          /* private mode */
         }
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const theme =
+          stored === 'dark' || stored === 'light' ? stored : prefersDark ? 'dark' : 'light';
+        document.documentElement.classList.toggle('dark', theme === 'dark');
+        document.documentElement.style.colorScheme = theme;
       })();
     </script>
   </head>

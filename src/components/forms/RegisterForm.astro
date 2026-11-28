@@ -11,6 +11,7 @@
  * - Open-redirect protection (CWE-601), rate-limit handling (HTTP 429), and honeypot anti-spam defense
  * - Zero premature validation errors on initial load
  */
+import { siteConfig } from '@/config';
 import SocialAuthButtons from './SocialAuthButtons.astro';
 import { primaryCtaClasses } from '@/lib/cta-classes';
 
@@ -513,12 +514,16 @@ const controlPlaneUrl =
           />
           <span class="ml-2.5 text-xs text-text-muted leading-relaxed">
             I agree to MarkChat's{' '}
-            <a href="/terms" target="_blank" class="text-primary hover:underline"
-              >Terms of Service</a
+            <a
+              href={siteConfig.brand.links.terms}
+              target="_blank"
+              class="text-primary hover:underline">Terms of Service</a
             >
             {' '}and{' '}
-            <a href="/privacy" target="_blank" class="text-primary hover:underline"
-              >Privacy Policy</a
+            <a
+              href={siteConfig.brand.links.privacy}
+              target="_blank"
+              class="text-primary hover:underline">Privacy Policy</a
             >. I acknowledge Kenya Data Protection Act (KDPA 2019) compliance requirements.
           </span>
         </label>

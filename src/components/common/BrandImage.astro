@@ -1,0 +1,39 @@
+---
+import { siteConfig } from '@/config';
+
+interface Props {
+  variant?: 'wordmark' | 'icon';
+  class?: string;
+  alt?: string;
+  loading?: 'eager' | 'lazy';
+}
+
+const {
+  variant = 'wordmark',
+  class: className,
+  alt = siteConfig.brand.description,
+  loading,
+} = Astro.props;
+const { logoLight, logoDark, icon } = siteConfig.brand.assets;
+const images =
+  variant === 'wordmark'
+    ? [
+        { asset: logoLight, visibility: 'block dark:hidden' },
+        { asset: logoDark, visibility: 'hidden dark:block' },
+      ]
+    : [{ asset: icon, visibility: 'block' }];
+---
+
+{
+  images.map(({ asset, visibility }) => (
+    <img
+      src={asset.path}
+      width={asset.width}
+      height={asset.height}
+      alt={alt}
+      class:list={['shrink-0 object-contain', visibility, className]}
+      loading={loading}
+      decoding="async"
+    />
+  ))
+}

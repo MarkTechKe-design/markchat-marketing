@@ -1,0 +1,60 @@
+{
+  "name": "MarkChat",
+  "organization": "MarkChat Technologies Ltd",
+  "description": "MarkChat \u2014 Connect, Support, Grow",
+  "origin": "https://markchat.co.ke",
+  "links": {
+    "terms": "/legal/terms-of-service",
+    "privacy": "/legal/privacy-policy"
+  },
+  "assets": {
+    "logoLight": {
+      "path": "/brand/markchat-logo.png",
+      "file": "markchat-logo.png",
+      "sha256": "03e67fda0ec7f0cc9240225d2b824ac4f464cd5204594076b5ca30557b448b88",
+      "width": 1100,
+      "height": 329
+    },
+    "logoDark": {
+      "path": "/brand/markchat-logo-dark.png",
+      "file": "markchat-logo-dark.png",
+      "sha256": "c340a54d530ef4ba7e22de935d106ecd9b1ec79b61804a2f976be4b088555e66",
+      "width": 1100,
+      "height": 329
+    },
+    "icon": {
+      "path": "/apple-touch-icon.png",
+      "file": "markchat-icon.png",
+      "sha256": "a6e03a0943ad9b4376d5fef3e6df6a6959661fd7b1bf93653015657f35faa3b0",
+      "width": 180,
+      "height": 180
+    },
+    "icon192": {
+      "path": "/android-chrome-192x192.png",
+      "file": "android-chrome-192x192.png",
+      "sha256": "a28b06461d336e48f52c083bf074cfe75247c3f32bfaf1882ad92bb5945ac3b0",
+      "width": 192,
+      "height": 192
+    },
+    "icon512": {
+      "path": "/android-chrome-512x512.png",
+      "file": "android-chrome-512x512.png",
+      "sha256": "90ca6f8fc1511c8fcbb516c856ebad1d5dbae0def8022836e0ddbcc0ba9f18d2",
+      "width": 512,
+      "height": 512
+    },
+    "favicon32": {
+      "path": "/favicon-32x32.png",
+      "file": "favicon-32x32.png",
+      "sha256": "1d6ab287d9927e9a1df7933300f48f71a0fbf4f565263bd1e2c142a7fc8f66c5",
+      "width": 32,
+      "height": 32
+    },
+    "favicon": {
+      "path": "/favicon.ico",
+      "file": "favicon.ico",
+      "sha256": "1cd1d1954e5a3e698f66f9f4d2e425d9a8f1255e50ec56125e3e8de2adba2b58",
+      "sizes": [16, 32, 48]
+    }
+  }
+}

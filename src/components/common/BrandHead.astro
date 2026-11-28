@@ -1,0 +1,23 @@
+---
+import { siteConfig } from '@/config';
+
+interface Props {
+  includeManifest?: boolean;
+}
+
+const { includeManifest = false } = Astro.props;
+const { favicon, favicon32, icon } = siteConfig.brand.assets;
+const versionedPath = ({ path, sha256 }: { path: string; sha256: string }) =>
+  `${path}?v=${sha256.slice(0, 8)}`;
+---
+
+<link
+  rel="icon"
+  type="image/png"
+  sizes={`${favicon32.width}x${favicon32.height}`}
+  href={versionedPath(favicon32)}
+/>
+<link rel="icon" type="image/x-icon" sizes="any" href={versionedPath(favicon)} />
+<link rel="apple-touch-icon" sizes={`${icon.width}x${icon.height}`} href={versionedPath(icon)} />
+{includeManifest && <link rel="manifest" href="/site.webmanifest" />}
+<meta name="theme-color" content="#0057e6" />

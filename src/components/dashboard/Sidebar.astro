@@ -22,6 +22,8 @@
  */
 
 import { Icon } from 'astro-icon/components';
+import BrandImage from '@components/common/BrandImage.astro';
+import { siteConfig } from '@/config';
 import { dashboardNavigation, type DashboardNavItem } from '../../config/dashboard-navigation';
 import { normalizeDashboardPath } from '@/lib/cms-navigation';
 
@@ -36,16 +38,14 @@ function isActive(href: string, children?: DashboardNavItem[]): boolean {
   <div class="sidebar-inner">
     <!-- Logo/Brand Area -->
     <div class="sidebar-header">
-      <a href="/dashboard" class="sidebar-logo">
-        <img
-          src="/apple-touch-icon.png"
-          alt=""
-          width="36"
-          height="36"
-          class="sidebar-logo-icon object-contain"
-          decoding="async"
-        />
-        <span class="sidebar-logo-text">MarkChat CMS</span>
+      <a href="/dashboard" class="sidebar-logo" aria-label={`${siteConfig.name} CMS home`}>
+        <span class="sidebar-logo-expanded">
+          <BrandImage class="h-9 w-auto max-w-[150px]" alt="" />
+          <span class="sidebar-logo-text">CMS</span>
+        </span>
+        <span class="sidebar-logo-compact">
+          <BrandImage variant="icon" class="h-9 w-9" alt="" />
+        </span>
       </a>
     </div>
 
@@ -179,18 +179,18 @@ function isActive(href: string, children?: DashboardNavItem[]): boolean {
     font-size: 1.125rem;
   }
 
-  .sidebar-logo-icon {
-    width: 2.25rem;
-    height: 2.25rem;
-    object-fit: contain;
-    flex-shrink: 0;
-    color: var(--color-primary, #6366f1);
+  .sidebar-logo-expanded {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .sidebar-logo-compact {
+    display: none;
   }
 
   .sidebar-logo-text {
     white-space: nowrap;
-    overflow: hidden;
-    transition: opacity 200ms ease;
   }
 
   /* Navigation */
@@ -425,7 +425,6 @@ function isActive(href: string, children?: DashboardNavItem[]): boolean {
     width: var(--sidebar-collapsed-width, 64px);
   }
 
-  :global(.sidebar-collapsed) .sidebar-logo-text,
   :global(.sidebar-collapsed) .nav-section-title,
   :global(.sidebar-collapsed) .nav-item-label,
   :global(.sidebar-collapsed) .nav-item-chevron,
@@ -461,10 +460,17 @@ function isActive(href: string, children?: DashboardNavItem[]): boolean {
     justify-content: center;
   }
 
+  :global(.sidebar-collapsed) .sidebar-logo-expanded {
+    display: none;
+  }
+
+  :global(.sidebar-collapsed) .sidebar-logo-compact {
+    display: block;
+  }
+
   /* Respect reduced motion preference */
   @media (prefers-reduced-motion: reduce) {
     .sidebar,
-    .sidebar-logo-text,
     .nav-section-title,
     .nav-item,
     .nav-item-label,

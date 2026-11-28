@@ -40,6 +40,6 @@ The SMS service's trusted failed-DLR refund and optional timeout-based reimburse
 
 ## MarkChat Core integration status
 
-The Marketing Website and Control Panel support separate plans, registration and optional signed SMS Studio handoff. **Omnichannel Core federation is deferred** until the Core integration is explicitly approved. Do not assume that purchasing SMS credits creates a WhatsApp, Instagram or Chatwoot inbox.
+The Marketing Website and Control Panel support separate plans, registration and optional signed SMS Studio handoff. **Omnichannel Core federation is deferred** until the Core integration is explicitly approved. Do not assume that purchasing SMS credits creates a WhatsApp, Instagram or MarkChat Core inbox.
 
 To begin, review [Core workspace plans](/pricing) and complete registration; SMS Studio eligibility and access are handled through the Control Panel. For current availability, contact [MarkChat support](/contact).

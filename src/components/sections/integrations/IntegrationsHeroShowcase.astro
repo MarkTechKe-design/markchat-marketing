@@ -7,6 +7,8 @@
  */
 import { Icon } from 'astro-icon/components';
 import IntegrationIcon from '@/components/ui/IntegrationIcon.astro';
+import BrandImage from '@components/common/BrandImage.astro';
+import { siteConfig } from '@/config';
 ---
 
 <div
@@ -132,10 +134,10 @@ import IntegrationIcon from '@/components/ui/IntegrationIcon.astro';
 
         <!-- Center Badge -->
         <div
-          class="relative w-20 h-20 rounded-xl bg-surface text-white flex flex-col items-center justify-center shadow-none shadow-primary/30 z-10 p-2"
+          class="relative w-20 h-20 rounded-xl bg-surface text-text flex flex-col items-center justify-center shadow-none shadow-primary/30 z-10 p-2"
         >
-          <Icon name="lucide:message-square" class="w-8 h-8 text-white mb-0.5" />
-          <span class="font-extrabold text-[10px] tracking-wider uppercase">MarkChat</span>
+          <BrandImage variant="icon" class="mb-0.5 h-8 w-8" alt="" />
+          <span class="font-extrabold text-[10px] tracking-wider uppercase">{siteConfig.name}</span>
         </div>
       </div>
 

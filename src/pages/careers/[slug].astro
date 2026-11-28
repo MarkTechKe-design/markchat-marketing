@@ -84,8 +84,8 @@ const jobPostingSchema = {
   hiringOrganization: {
     '@type': 'Organization',
     name: 'MarkChat Kenya',
-    sameAs: 'https://markchat.co.ke',
-    logo: 'https://markchat.co.ke/android-chrome-512x512.png',
+    sameAs: siteConfig.url,
+    logo: new URL(siteConfig.brand.assets.icon512.path, siteConfig.url).href,
   },
   jobLocation: {
     '@type': 'Place',

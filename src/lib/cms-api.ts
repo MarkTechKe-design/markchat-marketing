@@ -731,7 +731,7 @@ const DEFAULT_CAREERS: Career[] = [
       'Based in Nairobi or willing to work hybrid from our Westlands office',
     ],
     preferredQualifications: [
-      'Experience with Ruby on Rails or Chatwoot Community Edition internals',
+      'Experience with Ruby on Rails or open-source customer messaging platforms',
       'Familiarity with Kafka or RabbitMQ event-driven messaging',
       'Contributions to open-source developer tooling in Africa',
     ],

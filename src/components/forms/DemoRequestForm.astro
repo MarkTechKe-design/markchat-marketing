@@ -34,6 +34,7 @@ interface Props {
   formName?: string;
 }
 
+import { siteConfig } from '@/config';
 import EnterpriseScopeFields from '@/components/enterprise/EnterpriseScopeFields.astro';
 import { primaryCtaClasses } from '@/lib/cta-classes';
 const { action = '', method = 'POST', netlify = false, formName = 'demo-request' } = Astro.props;
@@ -209,7 +210,7 @@ const { action = '', method = 'POST', netlify = false, formName = 'demo-request'
     <input id="demo-consent" type="checkbox" required class="mt-1" />
     <span
       >I agree to be contacted about this demo request. See our
-      <a href="/privacy" class="underline">Privacy Policy</a>.
+      <a href={siteConfig.brand.links.privacy} class="underline">Privacy Policy</a>.
     </span>
   </label>
 
@@ -255,8 +256,9 @@ const { action = '', method = 'POST', netlify = false, formName = 'demo-request'
   </button>
 
   <p class="text-xs text-text-muted text-center">
-    By submitting, you agree to our <a href="/privacy" class="underline hover:text-primary"
-      >Privacy Policy</a
+    By submitting, you agree to our <a
+      href={siteConfig.brand.links.privacy}
+      class="underline hover:text-primary">Privacy Policy</a
     >.
   </p>
 </form>

@@ -64,6 +64,7 @@ const canonicalHref = new URL(canonicalPath, siteConfig.url).href;
 
 const imageUrl = image || siteConfig.ogImage;
 const ogImage = imageUrl ? new URL(imageUrl, siteConfig.url).href : undefined;
+const twitterCard = image && image !== siteConfig.ogImage ? 'summary_large_image' : 'summary';
 
 // Authentication, payment and internal pages are never publicly indexable.
 const restrictedPage =
@@ -221,7 +222,7 @@ const breadcrumbSchema = {
 {type === 'article' && author && <meta property="article:author" content={author} />}
 
 <!-- Twitter -->
-<meta property="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
+<meta property="twitter:card" content={twitterCard} />
 <meta property="twitter:url" content={canonicalHref} />
 <meta property="twitter:title" content={fullTitle} />
 <meta property="twitter:description" content={description} />

@@ -4,6 +4,8 @@
  * No customer identifiers, external resources or network requests.
  */
 import { Icon } from 'astro-icon/components';
+import BrandImage from '@components/common/BrandImage.astro';
+import { siteConfig } from '@/config';
 
 interface Props {
   kind?:
@@ -35,10 +37,8 @@ const smallIcon = 'h-3.5 w-3.5 shrink-0';
       <div class="flex h-full min-h-60 flex-col bg-[#171717] text-neutral-100">
         <div class="flex items-center justify-between border-b border-neutral-700 px-4 py-3">
           <div class="flex items-center gap-2 text-[11px] font-bold">
-            <span class="flex h-6 w-6 items-center justify-center rounded-md bg-primary text-white">
-              M
-            </span>
-            MarkChat <span class="font-normal text-neutral-400">/ Shared inbox</span>
+            <BrandImage variant="icon" class="h-6 w-6" alt="" />
+            {siteConfig.name} <span class="font-normal text-neutral-400">/ Shared inbox</span>
           </div>
           <span class="flex items-center gap-1 text-[10px] text-neutral-400">
             <span class="mc-demo-status h-1.5 w-1.5 rounded-full bg-emerald-400" /> Demo workspace

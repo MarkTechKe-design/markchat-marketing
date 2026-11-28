@@ -13,7 +13,7 @@ difficulty: "Beginner"
 
 Welcome to **MarkChat** — the conversational commerce and customer engagement platform built specifically for Kenyan enterprises and fast-growing businesses.
 
-MarkChat combines the battle-tested, open architecture of Chatwoot Community Edition with native Kenyan financial and telecommunications infrastructure: **Safaricom M-Pesa Daraja STK Pushes**, **Africa's Talking Bulk SMS**, and **bilingual Markcopilot AI (English, Swahili, and Sheng)**.
+The MarkChat workspace brings customer conversations together with Kenyan payment and messaging tools: **Safaricom M-Pesa Daraja STK Pushes**, **Africa's Talking Bulk SMS**, and **bilingual Markcopilot AI (English, Swahili, and Sheng)**.
 
 ---
 

@@ -2,6 +2,7 @@
 /**
  * MarkChat CMS — Legal & Policy Documents Manager
  */
+import { siteConfig } from '@/config';
 import DashboardLayout from '@/layouts/DashboardLayout.astro';
 import Card from '@dashboard-ui/Card.astro';
 import Modal from '@dashboard-ui/Modal.astro';
@@ -28,9 +29,9 @@ const policies = await fetchLegalPolicies();
         </p>
       </div>
       <div class="header-actions flex flex-wrap gap-3">
-        <a href="/privacy" target="_blank" class="btn btn-secondary text-sm">
+        <a href={siteConfig.brand.links.privacy} target="_blank" class="btn btn-secondary text-sm">
           <Icon name="lucide:external-link" class="w-4 h-4 mr-1.5 inline" />
-          View Live /privacy
+          View Privacy Policy
         </a>
         <button type="button" id="open-policy-modal" class="btn btn-primary text-sm cursor-pointer">
           <Icon name="lucide:plus" class="w-4 h-4 mr-1.5 inline" />
