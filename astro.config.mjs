@@ -1,13 +1,25 @@
 import { defineConfig } from 'astro/config';
+import { parseArgs } from 'node:util';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import icon from 'astro-icon';
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
+import { loadEnv } from 'vite';
 import { siteConfig } from './src/config';
+import { getSiteOrigin } from './src/config/site-origin';
 
-// Use the production origin for deterministic canonical and sitemap URLs.
-const siteUrl = process.env.SITE_URL?.trim() || 'https://markchat.co.ke';
+// Astro loads this config before its build mode reaches Vite. Use the CLI mode
+// to resolve the deployment origin once for Astro, canonical metadata and RSS.
+const { values } = parseArgs({
+  args: process.argv.slice(2),
+  options: { mode: { type: 'string' } },
+  strict: false,
+  allowPositionals: true,
+});
+const mode = values.mode || process.env.NODE_ENV || 'production';
+const { SITE_URL } = loadEnv(mode, process.cwd(), 'SITE_URL');
+const siteUrl = getSiteOrigin(SITE_URL);
 
 export default defineConfig({
   site: siteUrl,

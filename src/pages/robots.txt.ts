@@ -10,7 +10,8 @@ Allow: /
 # Ensure search engines can access CSS, JS bundles, and static assets for full visual rendering
 Allow: /_astro/
 Allow: /images/
-Allow: /favicon.svg
+Allow: ${siteConfig.brand.assets.favicon.path}
+Allow: ${siteConfig.brand.assets.favicon32.path}
 
 # Disallow internal administrative CMS routes and non-indexable utility endpoints
 Disallow: /dashboard/

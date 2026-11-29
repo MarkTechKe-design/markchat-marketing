@@ -99,8 +99,8 @@ To start fresh with your own content:
 3. Delete all files in `src/content/testimonials/`
 4. Keep or modify files in `src/content/docs/` for your own documentation
 5. Replace images in `public/images/` (blog, team, testimonials, logos)
-6. Update `public/logo.svg` and `public/favicon.svg` with your brand
-7. Replace `public/images/og-image.png` with your Open Graph image (1200x630px)
+6. Preserve the supplied light/dark wordmarks in `public/brand/` and the canonical PNG/ICO icons listed in `src/shared/brand-manifest.json`.
+7. Keep the default social image at `/android-chrome-512x512.png`; `/images/og-image.png` is a compatibility copy of the same official artwork.
 8. Replace sample dashboard data in `src/lib/dashboard-data.ts` with real API calls
 
 ## Project Structure

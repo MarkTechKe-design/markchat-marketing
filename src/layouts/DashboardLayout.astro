@@ -49,47 +49,9 @@ const { title, description, breadcrumbs } = Astro.props;
   <!-- Toast Notification Container -->
   <Toast />
 
-  <script is:inline>
-    (function () {
-      if (typeof window !== 'undefined') {
-        var path = window.location.pathname;
-        var cmsMounted =
-          path.startsWith('/_cms/dashboard') || path.startsWith('/_cms/dashboardMain');
-        var prefix = cmsMounted ? '/_cms' : '';
-        var cmsPath = cmsMounted ? path.slice(prefix.length) : path;
-        // Rewrite same-origin dashboard links only; external and Core routes remain untouched.
-        if (cmsMounted) {
-          document.querySelectorAll('a[href],form[action]').forEach(function (element) {
-            var attribute = element.tagName === 'FORM' ? 'action' : 'href';
-            var value = element.getAttribute(attribute);
-            if (value && (value.startsWith('/dashboard') || value.startsWith('/dashboardMain'))) {
-              element.setAttribute(attribute, '/_cms' + value);
-            }
-          });
-        }
-        var isProtectedAdminRoute =
-          (cmsPath.startsWith('/dashboard') || cmsPath.startsWith('/dashboardMain')) &&
-          cmsPath !== '/dashboard/login' &&
-          cmsPath !== '/dashboard/login/';
+  <script>
+    import { initializeCmsDashboard } from '@/lib/cms-navigation';
 
-        if (isProtectedAdminRoute) {
-          // Client-side UX navigation guard.
-          // Note: True security enforcement occurs at the central CMS API layer
-          // via Bearer token verification on all protected administrative operations.
-          var token =
-            sessionStorage.getItem('markchat_admin_token') ||
-            document.cookie
-              .split('; ')
-              .find(function (row) {
-                return row.startsWith('markchat_admin_token=');
-              })
-              ?.split('=')[1];
-
-          if (!token) {
-            window.location.href = prefix + '/dashboard/login?redirect=' + encodeURIComponent(path);
-          }
-        }
-      }
-    })();
+    initializeCmsDashboard(document, window.location, window.sessionStorage);
   </script>
 </BaseLayout>

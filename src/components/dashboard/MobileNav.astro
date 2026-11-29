@@ -22,40 +22,15 @@
  */
 
 import { Icon } from 'astro-icon/components';
-import { dashboardNavigation } from '../../config/dashboard-navigation';
+import BrandImage from '@components/common/BrandImage.astro';
+import { siteConfig } from '@/config';
+import { dashboardNavigation, type DashboardNavItem } from '../../config/dashboard-navigation';
+import { normalizeDashboardPath } from '@/lib/cms-navigation';
 
-// Get current path for active state
-const currentPath = Astro.url.pathname;
+const currentPath = normalizeDashboardPath(Astro.url.pathname);
 
-const ROUTE_ALIASES: Record<string, string> = {
-  '/dashboardMain': '/dashboard',
-  '/dashboardMain/': '/dashboard',
-  '/dashboard/pricingManage': '/dashboard/pricing',
-  '/dashboard/pricingManage/': '/dashboard/pricing',
-  '/dashboard/featuresManage': '/dashboard/features',
-  '/dashboard/featuresManage/': '/dashboard/features',
-  '/dashboard/blogManage': '/dashboard/blog',
-  '/dashboard/blogManage/': '/dashboard/blog',
-  '/dashboard/careersManage': '/dashboard/careers',
-  '/dashboard/careersManage/': '/dashboard/careers',
-  '/dashboard/faqsUpdate': '/dashboard/faqs',
-  '/dashboard/faqsUpdate/': '/dashboard/faqs',
-  '/dashboard/leadsReview': '/dashboard/leads',
-  '/dashboard/leadsReview/': '/dashboard/leads',
-  '/dashboard/legalManage': '/dashboard/legal',
-  '/dashboard/legalManage/': '/dashboard/legal',
-};
-
-/**
- * Check if a navigation item or its children are active
- */
-function isActive(href: string, children?: any[]): boolean {
-  const normalizedPath = ROUTE_ALIASES[currentPath] || currentPath;
-  if (normalizedPath === href) return true;
-  if (children) {
-    return children.some((child) => normalizedPath === child.href);
-  }
-  return false;
+function isActive(href: string, children?: DashboardNavItem[]): boolean {
+  return currentPath === href || Boolean(children?.some((child) => currentPath === child.href));
 }
 ---
 
@@ -73,9 +48,9 @@ function isActive(href: string, children?: any[]): boolean {
   <div class="mobile-nav-inner">
     <!-- Header with Close Button -->
     <div class="mobile-nav-header">
-      <a href="/dashboard" class="mobile-nav-logo">
-        <Icon name="lucide:layout-dashboard" class="mobile-nav-logo-icon" />
-        <span class="mobile-nav-logo-text">MarkChat CMS</span>
+      <a href="/dashboard" class="mobile-nav-logo" aria-label={`${siteConfig.name} CMS home`}>
+        <BrandImage class="h-6 w-auto max-w-[110px]" alt="" />
+        <span class="mobile-nav-logo-text">CMS</span>
       </a>
       <button id="mobile-nav-close" class="mobile-nav-close-btn" aria-label="Close navigation">
         <Icon name="lucide:x" class="close-icon" />
@@ -222,13 +197,6 @@ function isActive(href: string, children?: any[]): boolean {
     color: var(--color-text, #000);
     font-weight: 600;
     font-size: 1.125rem;
-  }
-
-  .mobile-nav-logo-icon {
-    width: 1.5rem;
-    height: 1.5rem;
-    flex-shrink: 0;
-    color: var(--color-primary, #6366f1);
   }
 
   .mobile-nav-logo-text {

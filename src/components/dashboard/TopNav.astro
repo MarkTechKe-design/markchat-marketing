@@ -21,6 +21,8 @@
  */
 
 import { Icon } from 'astro-icon/components';
+import BrandImage from '@components/common/BrandImage.astro';
+import { siteConfig } from '@/config';
 import ThemeToggle from '../ui/ThemeToggle.astro';
 import UserMenu from './UserMenu.astro';
 ---
@@ -37,6 +39,14 @@ import UserMenu from './UserMenu.astro';
     >
       <Icon name="lucide:menu" class="w-6 h-6 text-text" />
     </button>
+
+    <a
+      href="/dashboard"
+      class="top-nav-logo inline-flex shrink-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      aria-label={`${siteConfig.name} CMS home`}
+    >
+      <BrandImage variant="icon" class="h-7 w-7" alt="" />
+    </a>
 
     <!-- Search Input -->
     <div class="search-container">
@@ -96,6 +106,10 @@ import UserMenu from './UserMenu.astro';
   }
 
   @media (max-width: 767px) {
+    .top-nav-container {
+      gap: 0.5rem;
+    }
+
     .search-container {
       flex: 1;
       max-width: none;

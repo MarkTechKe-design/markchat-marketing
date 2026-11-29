@@ -9,6 +9,7 @@
  */
 import { Icon } from 'astro-icon/components';
 import ThemeToggle from '@ui/ThemeToggle.astro';
+import BrandImage from '@components/common/BrandImage.astro';
 import { primaryCtaClasses, secondaryCtaClasses } from '@/lib/cta-classes';
 import {
   productMegaMenu,
@@ -35,22 +36,7 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
     <div class="flex items-center justify-between min-h-12">
       <!-- Logo / Site Name -->
       <a href="/" class="flex items-center gap-2 font-semibold text-lg text-text shrink-0">
-        <img
-          src="/brand/markchat-logo.png"
-          alt="MarkChat — Connect, Support, Grow"
-          width="1100"
-          height="329"
-          class="block dark:hidden h-9 w-auto max-w-[176px] object-contain"
-          decoding="async"
-        />
-        <img
-          src="/brand/markchat-logo-dark.png"
-          alt="MarkChat — Connect, Support, Grow"
-          width="1100"
-          height="329"
-          class="hidden dark:block h-9 w-auto max-w-[176px] object-contain"
-          decoding="async"
-        />
+        <BrandImage class="h-9 w-auto max-w-[176px]" />
       </a>
 
       <!-- Desktop Navigation with 3-Column Mega-Menus -->

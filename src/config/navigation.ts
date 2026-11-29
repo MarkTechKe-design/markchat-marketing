@@ -6,6 +6,7 @@
  */
 
 import type { Navigation } from '../lib/types';
+import { brand } from './site';
 
 export const navigation: Navigation = {
   header: {
@@ -46,8 +47,8 @@ export const navigation: Navigation = {
       { label: 'Contact', href: '/contact' },
     ],
     legal: [
-      { label: 'Privacy Policy', href: '/privacy' },
-      { label: 'Terms of Service', href: '/terms' },
+      { label: 'Privacy Policy', href: brand.links.privacy },
+      { label: 'Terms of Service', href: brand.links.terms },
       { label: 'Cookie Policy', href: '/cookies' },
       { label: 'Acceptable Use', href: '/acceptable-use' },
       { label: 'DPA', href: '/dpa' },

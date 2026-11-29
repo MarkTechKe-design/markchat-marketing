@@ -2,25 +2,20 @@
 
 ## Logo, Favicon & Open Graph Image
 
-Replace these files in `public/` with your own brand assets:
+Use the supplied MarkChat artwork. `src/shared/brand-manifest.json` is mirrored in the Control Plane repository and records exact asset bytes and intrinsic dimensions. Coordinate any approved future artwork replacement in both repositories and update the checksums together.
 
-| File | Purpose | Recommended Size |
-|------|---------|------------------|
-| `public/logo.svg` | Header logo | Height ~32px (SVG scales) |
-| `public/favicon.svg` | Browser tab icon | 32x32px or scalable SVG |
-| `public/images/og-image.png` | Social media preview | 1200x630px |
+| File | Purpose | Intrinsic dimensions |
+| --- | --- | --- |
+| `public/brand/markchat-logo.png` | Light-surface wordmark | 1100 × 329 |
+| `public/brand/markchat-logo-dark.png` | Dark-surface wordmark | 1100 × 329 |
+| `public/apple-touch-icon.png` | Compact mark and touch icon | 180 × 180 |
+| `public/favicon.ico` | Browser tab icon | 16, 32 and 48 px entries |
+| `public/favicon-32x32.png` | PNG favicon | 32 × 32 |
+| `public/android-chrome-512x512.png` | Default social image and Core thumbnail | 512 × 512 |
 
-The paths are configured in `src/config/site.ts`:
+`BrandImage.astro` renders the paired wordmarks or compact icon with explicit dimensions. `BrandHead.astro` owns head icons. `siteConfig.logo` remains the light-wordmark path for existing consumers. The default Twitter card is a square-image summary; articles retain their individual images and large-image cards. The legacy `/images/og-image.png` URL serves the same approved 512 px icon to preserve existing external links.
 
-```typescript
-export const logo = '/logo.svg';      // Set to "" to show site name instead
-export const ogImage = '/images/og-image.png';
-```
-
-Tips:
-- Use SVG for logo and favicon — they scale perfectly and support dark mode via CSS
-- Keep og-image under 1MB for fast social media loading
-- Test your og-image with [opengraph.xyz](https://www.opengraph.xyz/)
+Do not substitute a letter box, generic chat glyph, redrawn SVG, or a template logo. Check both themes, mobile navigation, collapsed sidebars, auth, billing and error pages after changes. Run the Marketing checks and Control Plane's cross-repository `verify:brand` before publishing.
 
 ## Design Tokens
 

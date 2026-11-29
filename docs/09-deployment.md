@@ -252,9 +252,9 @@ headers: {
 - [ ] Configure feature flags in `src/config/features.ts`
 
 ### Branding
-- [ ] Replace `public/logo.svg` with your logo
-- [ ] Replace `public/favicon.svg` with your favicon
-- [ ] Replace `public/images/og-image.png` (1200x630px recommended)
+- [ ] Verify the supplied light/dark wordmarks in `public/brand/` and all assets in `src/shared/brand-manifest.json`
+- [ ] Verify PNG/ICO favicons, touch icons, and mobile/collapsed CMS artwork in both themes
+- [ ] Keep the default social image and legacy OG URL on the official MarkChat icon
 - [ ] Update social links in `src/config/site.ts`
 
 ### Content

@@ -3,6 +3,7 @@
  * Public-facing MarkChat™ product assistant.
  * No client secrets, no unsafe markup injection, and no fabricated delivery confirmations.
  */
+import { siteConfig } from '@/config';
 import { Icon } from 'astro-icon/components';
 ---
 
@@ -167,7 +168,7 @@ import { Icon } from 'astro-icon/components';
         <input name="consent" type="checkbox" required class="mt-0.5" />
         <span
           >I agree to be contacted about my inquiry. <a
-            href="/privacy"
+            href={siteConfig.brand.links.privacy}
             class="underline"
             target="_blank"
             rel="noopener">Privacy policy</a

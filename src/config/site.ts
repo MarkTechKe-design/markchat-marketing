@@ -5,19 +5,22 @@
  */
 
 import type { SocialLinks, LegalConfig } from '../lib/types';
+import brandManifest from '../shared/brand-manifest.json';
+import { getSiteOrigin } from './site-origin';
 
-export const name = 'MarkChat';
+export const brand = brandManifest;
+export const name = brand.name;
 
 export const description =
   'One workspace for customer conversations, Markcopilot AI assistance, and configured M-Pesa payment workflows. Built for Kenyan businesses.';
 
-export const url = import.meta.env.SITE_URL || 'https://markchat.co.ke';
+export const url = getSiteOrigin(import.meta.env?.SITE);
 
-export const author = 'MarkChat Technologies Ltd';
+export const author = brand.organization;
 
-export const logo = '/brand/markchat-logo.png';
+export const logo = brand.assets.logoLight.path;
 
-export const ogImage = '/images/og-image.png';
+export const ogImage = brand.assets.icon512.path;
 
 export const social: SocialLinks = {
   twitter: 'https://twitter.com/markchatke',

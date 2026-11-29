@@ -1,0 +1,183 @@
+{
+  "cases": [
+    {
+      "name": "Direct Control Panel preserves its preview port",
+      "currentUrl": "http://127.0.0.1:4015/admin",
+      "currentSurface": "control",
+      "hrefs": [
+        "http://127.0.0.1:3000/app",
+        "http://127.0.0.1:4015/admin",
+        "http://127.0.0.1:4321/dashboard"
+      ]
+    },
+    {
+      "name": "Direct CMS links to local service defaults",
+      "currentUrl": "http://localhost:4321/dashboard/pricing?next=https://other.example#draft",
+      "currentSurface": "cms",
+      "hrefs": [
+        "http://localhost:3000/app",
+        "http://localhost:5000/admin",
+        "http://localhost:4321/dashboard"
+      ]
+    },
+    {
+      "name": "Configured ingress port and local listener retain the current hostname",
+      "currentUrl": "http://127.0.0.1:4321/dashboard",
+      "currentSurface": "cms",
+      "config": {
+        "coreUrl": "http://localhost:8088",
+        "controlPlanePort": 4015
+      },
+      "hrefs": [
+        "http://127.0.0.1:8088/app",
+        "http://127.0.0.1:4015/admin",
+        "http://127.0.0.1:4321/dashboard"
+      ]
+    },
+    {
+      "name": "Configured local CP origin and CMS prefix use literal IPv6",
+      "currentUrl": "http://[::1]:3000/app",
+      "currentSurface": "core",
+      "config": {
+        "controlPlaneUrl": "http://127.0.0.1:4015",
+        "marketingCmsUrl": "http://localhost:8088/_cms/"
+      },
+      "hrefs": [
+        "http://[::1]:3000/app",
+        "http://[::1]:4015/admin",
+        "http://[::1]:8088/_cms/dashboard"
+      ]
+    },
+    {
+      "name": "Mounted current Control Panel retains the visible local entry",
+      "currentUrl": "http://localhost:8088/_cp/admin/",
+      "currentSurface": "control",
+      "hrefs": [
+        "http://localhost:3000/app",
+        "http://localhost:8088/_cp/admin",
+        "http://localhost:4321/dashboard"
+      ]
+    },
+    {
+      "name": "Production Core links stay on the shared ingress",
+      "currentUrl": "https://app.example/app/accounts/5",
+      "currentSurface": "core",
+      "hrefs": ["/app", "/_cp/admin", "/_cms/dashboard"]
+    },
+    {
+      "name": "A dedicated production CMS keeps its native entry",
+      "currentUrl": "https://cms.example/dashboard/posts/",
+      "currentSurface": "cms",
+      "hrefs": ["/app", "/_cp/admin", "/dashboard"]
+    },
+    {
+      "name": "Ignore loopback configuration on public pages",
+      "currentUrl": "https://panel.example/admin",
+      "currentSurface": "control",
+      "config": {
+        "coreUrl": "http://localhost:8088",
+        "marketingCmsUrl": "https://127.0.0.1:4321"
+      },
+      "hrefs": ["/app", "/admin", "/_cms/dashboard"]
+    },
+    {
+      "name": "Configured origin, prefix and complete entry are distinct",
+      "currentUrl": "https://app.example/_cms/dashboard",
+      "currentSurface": "cms",
+      "config": {
+        "coreUrl": "https://core.example",
+        "controlPlaneUrl": "https://app.example/_cp/",
+        "marketingCmsUrl": "https://app.example/_cms/dashboard/"
+      },
+      "hrefs": [
+        "https://core.example/app",
+        "https://app.example/_cp/admin",
+        "https://app.example/_cms/dashboard"
+      ]
+    },
+    {
+      "name": "Malformed location uses relative fallbacks",
+      "currentUrl": "invalid runtime location",
+      "currentSurface": "control",
+      "hrefs": ["/app", "/_cp/admin", "/_cms/dashboard"]
+    },
+    {
+      "name": "Legacy direct CMS entry links to its native dashboard",
+      "currentUrl": "https://cms.example/dashboardMain/",
+      "currentSurface": "cms",
+      "hrefs": ["/app", "/_cp/admin", "/dashboard"]
+    },
+    {
+      "name": "Legacy mounted CMS entry retains the local mount and port",
+      "currentUrl": "http://localhost:8088/_cms/dashboardMain",
+      "currentSurface": "cms",
+      "hrefs": [
+        "http://localhost:3000/app",
+        "http://localhost:5000/admin",
+        "http://localhost:8088/_cms/dashboard"
+      ]
+    }
+  ],
+  "invalidConfigs": [
+    {
+      "coreUrl": "//foreign.example"
+    },
+    {
+      "controlPlaneUrl": "javascript:alert(1)"
+    },
+    {
+      "marketingCmsUrl": "http://cms.example"
+    },
+    {
+      "marketingCmsUrl": "https://cms.example/ops"
+    },
+    {
+      "marketingCmsUrl": "https://cms.example/ops/dashboard/"
+    },
+    {
+      "coreUrl": "https://user:pass@app.example"
+    },
+    {
+      "coreUrl": "https://@app.example"
+    },
+    {
+      "coreUrl": "https://app.example/admin?"
+    },
+    {
+      "coreUrl": "https://app.example/admin#"
+    },
+    {
+      "coreUrl": "https://app.example/a/../app"
+    },
+    {
+      "coreUrl": "https://app.example/%2e%2e/app"
+    },
+    {
+      "coreUrl": "https://app.example/%252F%252Foutside"
+    },
+    {
+      "coreUrl": "https://app.example/a\\b"
+    },
+    {
+      "coreUrl": "https://app.example/a\nb"
+    },
+    {
+      "coreUrl": "http://2130706433"
+    },
+    {
+      "coreUrl": "https://app.example/\"bad\""
+    },
+    {
+      "coreUrl": "https://app.example/$request_uri"
+    },
+    {
+      "controlPlanePort": "80suffix"
+    },
+    {
+      "controlPlanePort": 65536
+    },
+    {
+      "controlPlanePort": 0
+    }
+  ]
+}

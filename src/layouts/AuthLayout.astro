@@ -12,6 +12,8 @@
  * - Clean single-line micro-footer (Back to MarkChat, Terms, Privacy KDPA)
  */
 import BaseLayout from './BaseLayout.astro';
+import BrandImage from '@components/common/BrandImage.astro';
+import { siteConfig } from '@/config';
 import ThemeToggle from '@/components/ui/ThemeToggle.astro';
 
 interface Props {
@@ -33,25 +35,10 @@ const { title, description, pageType = 'login', noindex = true } = Astro.props;
         <a
           href="/"
           class="flex items-center gap-2 font-semibold text-lg text-text shrink-0"
-          aria-label="MarkChat Home"
+          aria-label={`${siteConfig.name} home`}
         >
           <span class="inline-flex items-center shrink-0">
-            <img
-              src="/brand/markchat-logo.png"
-              alt="MarkChat — Connect, Support, Grow"
-              width="1100"
-              height="329"
-              class="block dark:hidden h-9 w-auto max-w-[176px] object-contain"
-              decoding="async"
-            />
-            <img
-              src="/brand/markchat-logo-dark.png"
-              alt="MarkChat — Connect, Support, Grow"
-              width="1100"
-              height="329"
-              class="hidden dark:block h-9 w-auto max-w-[176px] object-contain"
-              decoding="async"
-            />
+            <BrandImage class="h-9 w-auto max-w-[176px]" alt="" />
           </span>
         </a>
 
@@ -104,10 +91,14 @@ const { title, description, pageType = 'login', noindex = true } = Astro.props;
             <span>Back to MarkChat</span>
           </a>
           <span>•</span>
-          <a href="/terms" class="hover:text-text hover:underline transition-colors">Terms</a>
+          <a
+            href={siteConfig.brand.links.terms}
+            class="hover:text-text hover:underline transition-colors">Terms</a
+          >
           <span>•</span>
-          <a href="/privacy" class="hover:text-text hover:underline transition-colors"
-            >Privacy (KDPA)</a
+          <a
+            href={siteConfig.brand.links.privacy}
+            class="hover:text-text hover:underline transition-colors">Privacy (KDPA)</a
           >
         </div>
         <div class="flex items-center gap-2 text-text-muted">

@@ -1,0 +1,12 @@
+---
+import BrandImage from '@components/common/BrandImage.astro';
+import { siteConfig } from '@/config';
+---
+
+<a
+  href="/"
+  aria-label={`${siteConfig.name} home`}
+  class="inline-flex shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-4"
+>
+  <BrandImage class="h-8 w-auto max-w-[176px] sm:h-10" alt="" />
+</a>

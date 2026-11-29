@@ -21,22 +21,19 @@ All configuration files are located in `src/config/`:
 The easiest way to configure your site is via environment variables. Copy `.env.example` to `.env` and set:
 
 ```bash
-SITE_URL=https://your-domain.com
-SITE_NAME=Your Brand
-SITE_DESCRIPTION=Your product description here
-SITE_AUTHOR=Your Name
+SITE_URL=https://markchat.co.ke
 ```
 
-These values are used throughout the site for SEO, meta tags, sitemap, and RSS feeds.
+The configured HTTPS origin is used consistently in SEO, metadata, sitemap and RSS. Explicit loopback origins are available for local development. Paths, credentials, query strings and fragments are rejected. The MarkChat name, organization and artwork come from `src/shared/brand-manifest.json`.
 
 For additional customization (logo, social links, etc.), edit `src/config/site.ts`:
 
 ```typescript
-// Logo path (relative to /public), set to "" to show site name instead
-export const logo = '/logo.svg';
+// Existing consumer contract, derived from the canonical artwork manifest
+export const logo = brand.assets.logoLight.path;
 
-// Open Graph image path
-export const ogImage = '/images/og-image.png';
+// Default social image; page-specific article images remain supported
+export const ogImage = brand.assets.icon512.path;
 
 // Social media links
 export const social = {
@@ -314,10 +311,7 @@ Copy `.env.example` to `.env` and configure:
 
 ```bash
 # Required: Site identity
-SITE_URL=https://your-domain.com
-SITE_NAME=Your Brand
-SITE_DESCRIPTION=Your product description here
-SITE_AUTHOR=Your Name
+SITE_URL=https://markchat.co.ke
 
 # Optional: Authentication (if using dashboard)
 SUPABASE_URL=your-project-url

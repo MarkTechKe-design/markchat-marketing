@@ -163,7 +163,7 @@ public/images/
 ├── team/           # Team member photos
 ├── testimonials/   # Testimonial avatars
 ├── logos/          # Company/partner logos
-└── og-image.png    # Default Open Graph image
+└── og-image.png    # Compatibility copy of the official 512 px MarkChat icon
 ```
 
 Reference images with absolute paths:

@@ -6,6 +6,8 @@
  * These types are separated from config values for better maintainability.
  */
 
+import type brandManifest from '../shared/brand-manifest.json';
+
 export interface NavigationItem {
   label: string;
   href: string;
@@ -122,6 +124,7 @@ export interface SiteConfig {
   description: string;
   url: string;
   author: string;
+  brand: typeof brandManifest;
   logo: string;
   ogImage: string;
   contact: ContactInfo;

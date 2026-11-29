@@ -2,6 +2,7 @@
 
 import React, { useRef, useState, useEffect } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
+import { brand } from '@/config/site';
 
 export interface SupportHero3DProps {
   title?: string;
@@ -254,14 +255,16 @@ export const SupportHero3D: React.FC<SupportHero3DProps> = ({
 
                   {/* Inner Content */}
                   <div className="w-full h-full rounded-2xl flex flex-col items-center justify-center text-white relative">
-                    {/* MarkChat Logo Icon */}
-                    <div className="w-12 h-12 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center shadow-inner mb-1 border border-white/30">
-                      <svg className="w-7 h-7 text-white" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M12 2C6.477 2 2 6.477 2 12c0 1.821.487 3.53 1.338 5L2.1 21.9a1 1 0 001.2 1.2l4.9-1.238A9.957 9.957 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2zm1 14h-2v-2h2v2zm0-4h-2V7h2v5z" />
-                      </svg>
-                    </div>
+                    <img
+                      src={brand.assets.icon.path}
+                      width={brand.assets.icon.width}
+                      height={brand.assets.icon.height}
+                      alt=""
+                      decoding="async"
+                      className="mb-1 size-12 object-contain"
+                    />
                     <span className="text-xs font-bold tracking-wider uppercase text-blue-100">
-                      MarkChat
+                      {brand.name}
                     </span>
                     <span className="text-[10px] text-blue-200/80 font-medium">Unified Core</span>
                   </div>
