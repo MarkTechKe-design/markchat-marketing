@@ -29,7 +29,10 @@ const sections = Object.entries(DEFAULT_ABOUT_CONTENT);
       <fieldset id="about-editor-fields" disabled class="space-y-4">
         {
           sections.map(([section, value]) => (
-            <details class="rounded-xl border border-border bg-surface p-4" open={section === 'hero'}>
+            <details
+              class="rounded-xl border border-border bg-surface p-4"
+              open={section === 'hero'}
+            >
               <summary class="cursor-pointer font-semibold capitalize text-text">{section}</summary>
               <div class="mt-4 grid gap-4 sm:grid-cols-2">
                 {aboutFields(value, section).map((field) => (
@@ -41,7 +44,9 @@ const sections = Object.entries(DEFAULT_ABOUT_CONTENT);
                       maxlength="1200"
                       rows={field.value.length > 100 ? 4 : 2}
                       class="w-full rounded-md border border-border bg-background p-2 text-text"
-                    >{field.value}</textarea>
+                    >
+                      {field.value}
+                    </textarea>
                   </label>
                 ))}
               </div>
@@ -76,7 +81,8 @@ const sections = Object.entries(DEFAULT_ABOUT_CONTENT);
       .then((content) => {
         populate(content);
         fields.disabled = false;
-        status.textContent = 'CMS content loaded. Changes require a confirmed save and site rebuild.';
+        status.textContent =
+          'CMS content loaded. Changes require a confirmed save and site rebuild.';
       })
       .catch(() => {
         status.textContent =
@@ -95,9 +101,11 @@ const sections = Object.entries(DEFAULT_ABOUT_CONTENT);
       try {
         const saved = await updateAboutContent(aboutFromFields(values));
         populate(saved);
-        status.textContent = 'CMS save confirmed. Publish in the bridge and rebuild the public site.';
+        status.textContent =
+          'CMS save confirmed. Publish in the bridge and rebuild the public site.';
       } catch {
-        status.textContent = 'Save not confirmed. Your edits remain in the form; retry after checking access.';
+        status.textContent =
+          'Save not confirmed. Your edits remain in the form; retry after checking access.';
       } finally {
         fields.disabled = false;
       }

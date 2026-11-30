@@ -39,7 +39,10 @@ try {
       }
     }
   }
-  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 375, height: 900 } });
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 375, height: 900 },
+  });
   const page = await context.newPage();
   await page.goto(base + '/about/');
   assert.equal(await page.locator('#about-promise-title').isVisible(), true);

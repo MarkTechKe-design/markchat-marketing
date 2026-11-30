@@ -13,7 +13,14 @@ const [content, editorialHero] = await Promise.all([
   fetchAboutContent(),
   fetchHeroMediaSettings('about'),
 ]);
-const governanceRoutes = ['/pricing', '/contact', '/careers', '/privacy', '/terms', '/security-policy'];
+const governanceRoutes = [
+  '/pricing',
+  '/contact',
+  '/careers',
+  '/privacy',
+  '/terms',
+  '/security-policy',
+];
 ---
 
 <MarketingLayout title={content.seo.title} description={content.seo.description}>
@@ -115,7 +122,11 @@ const governanceRoutes = ['/pricing', '/contact', '/careers', '/privacy', '/term
                 <li>
                   <a href={governanceRoutes[index]} class="about-governance-link">
                     <span>{link.title}</span>
-                    <Icon name="lucide:arrow-up-right" class="about-arrow size-4" aria-hidden="true" />
+                    <Icon
+                      name="lucide:arrow-up-right"
+                      class="about-arrow size-4"
+                      aria-hidden="true"
+                    />
                   </a>
                 </li>
               ))

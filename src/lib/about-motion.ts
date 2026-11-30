@@ -28,15 +28,17 @@ export function initializeAboutMotion() {
     },
     { threshold: 0, rootMargin: '0px 0px 24px 0px' }
   );
-  document.querySelectorAll<HTMLElement>('[data-about-page] [data-about-reveal]').forEach((node) => {
-    if (node.hasAttribute('data-about-revealed')) return;
-    if (node.getBoundingClientRect().top <= window.innerHeight + 24) {
-      node.setAttribute('data-about-revealed', '');
-      return;
-    }
-    node.setAttribute('data-about-pending', '');
-    observer?.observe(node);
-  });
+  document
+    .querySelectorAll<HTMLElement>('[data-about-page] [data-about-reveal]')
+    .forEach((node) => {
+      if (node.hasAttribute('data-about-revealed')) return;
+      if (node.getBoundingClientRect().top <= window.innerHeight + 24) {
+        node.setAttribute('data-about-revealed', '');
+        return;
+      }
+      node.setAttribute('data-about-pending', '');
+      observer?.observe(node);
+    });
 }
 
 document.addEventListener('astro:before-swap', revealAll);
