@@ -1,6 +1,6 @@
 ---
 title: "M-Pesa Daraja & Callback Troubleshooting"
-description: "Diagnosing Safaricom Daraja STK timeout errors, C2B callback registration failures, and Android SMS bridge disconnections."
+description: "Diagnosing Safaricom Daraja STK timeout errors, and C2B callback registration failures."
 order: 24
 category: "Troubleshooting"
 section: "Diagnostics & Support"
@@ -58,21 +58,6 @@ If `/stk` fails immediately with an HTTP `400` or `500` error before reaching th
 
 ---
 
-## 4. Pochi la Biashara Android SMS Bridge Disconnections
-
-If you are using the MarkChat Android forwarder app to capture Pochi la Biashara or personal Till receipts:
-
-### Symptom: Android device shows "Disconnected" or "Stale"
-1. **Android Battery Optimization:**
-   - On the shop phone, open Android **Settings > Apps > MarkChat Bridge > Battery**.
-   - Change battery setting from *Optimized* to **Unrestricted / Do Not Optimize**.
-2. **Wi-Fi Sleep Mode:**
-   - Ensure the Android phone has continuous Wi-Fi or cellular background data enabled even when the screen is locked.
-3. **Persistent Foreground Notification:**
-   - Confirm that the MarkChat persistent notification icon (*"MarkChat Sync Active"*) remains visible in the top Android status bar.
-
----
-
 ## Safaricom Escalation Contacts
 
 If Safaricom’s core network is down or your shortcode is blocked:
@@ -86,4 +71,4 @@ If Safaricom’s core network is down or your shortcode is blocked:
 
 - [Safaricom M-Pesa Setup & STK Prompting](/docs/mpesa-setup)
 - [Daraja C2B Callbacks & Fraud Prevention](/docs/daraja-c2b-callbacks)
-- [Pochi la Biashara & Till Android Sync](/docs/pochi-android-bridge)
+- [M-Pesa Verification for Pochi and Personal Lines](/docs/pochi-android-bridge)

@@ -9,9 +9,7 @@ import { Icon } from 'astro-icon/components';
 >
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="max-w-3xl mb-9">
-      <p class="text-xs font-bold uppercase tracking-widest text-primary">
-        SMS Studio · Prepaid credits
-      </p>
+      <p class="text-xs font-bold uppercase tracking-widest text-primary">SMS provider planning</p>
       <h2
         id="sms-calculator-title"
         class="text-3xl sm:text-4xl font-bold text-text tracking-tight mt-3"
@@ -19,8 +17,7 @@ import { Icon } from 'astro-icon/components';
         Know your message before you send it.
       </h2>
       <p class="text-base text-text-muted leading-relaxed mt-4">
-        Estimate segments, sender requirements, and a possible KES budget before purchasing prepaid
-        credits. Carrier rates are illustrative—not a live quote or published MarkChat tariff.
+        Estimate SMS segments and apply a rate from your own provider to plan your messaging costs.
       </p>
     </div>
     <div data-sms-calculator class="grid lg:grid-cols-[1.16fr_0.84fr] gap-5">
@@ -94,7 +91,7 @@ import { Icon } from 'astro-icon/components';
                   class="accent-primary mt-0.5"
                 /><span
                   ><strong class="block text-sm text-text">Transactional</strong><span
-                    class="text-xs text-text-muted">Eligible 24/7 once approved</span
+                    class="text-xs text-text-muted">Use your provider’s approved window</span
                   ></span
                 ></label
               >
@@ -107,7 +104,7 @@ import { Icon } from 'astro-icon/components';
                   class="accent-primary mt-0.5"
                 /><span
                   ><strong class="block text-sm text-text">Promotional</strong><span
-                    class="text-xs text-text-muted">07:00–19:00 EAT schedule</span
+                    class="text-xs text-text-muted">Confirm timing with your provider</span
                   ></span
                 ></label
               >
@@ -115,30 +112,23 @@ import { Icon } from 'astro-icon/components';
           </fieldset>
           <div class="p-4 rounded-xl border border-border bg-background">
             <label for="sms-rate" class="block font-semibold text-sm text-text mb-2"
-              >Example KES price per segment</label
+              >Your provider’s KES price per segment</label
             >
             <div class="flex items-center gap-3">
               <span class="text-text-muted font-semibold">KES</span><input
                 type="number"
                 id="sms-rate"
-                min="0.01"
+                min="0"
                 max="100"
-                step="0.05"
-                value="1.05"
+                step="0.01"
+                placeholder="0.00"
                 class="rounded-lg bg-surface border border-border text-text w-28 p-2.5 tabular-nums focus:outline-2 focus:outline-primary"
                 aria-describedby="sms-rate-note"
-              /><span id="sms-rate-tier" class="text-xs text-text-muted"
-                >Example tier · 10,000+</span
-              >
+              />
             </div>
-            <label class="inline-flex gap-2 items-start text-xs text-text-muted mt-3 cursor-pointer"
-              ><input type="checkbox" id="sms-auto-rate" checked class="accent-primary mt-0.5" /> Use
-              illustrative volume-tier rates automatically</label
-            >
             <p id="sms-rate-note" class="text-xs text-text-muted mt-3">
-              Example bands: 1k–9,999 at KES 1.20; 10k–49,999 at KES 1.05; 50k–249,999 at KES 0.90;
-              250k+ at KES 0.75 per segment. These are invented planning assumptions, not MarkChat
-              tariffs. Carrier differences, VAT, surcharges and payment fees are excluded.
+              Enter the segment rate quoted by your provider. Your provider’s final charges may
+              include taxes or other fees.
             </p>
           </div>
         </div>
@@ -154,9 +144,9 @@ import { Icon } from 'astro-icon/components';
           aria-live="polite"
           class="text-4xl sm:text-5xl tracking-tight font-bold text-text tabular-nums mt-6"
         >
-          KES 0
+          —
         </p>
-        <p class="text-sm text-text-muted mt-2">Example cost, not a checkout total</p>
+        <p class="text-sm text-text-muted mt-2">Estimated from your provider’s rate</p>
         <dl class="divide-y divide-border mt-7 text-sm">
           <div class="flex justify-between gap-4 py-3">
             <dt class="text-text-muted">Recipients</dt><dd
@@ -175,7 +165,7 @@ import { Icon } from 'astro-icon/components';
             </dd>
           </div>
           <div class="flex justify-between gap-4 py-3">
-            <dt class="text-text-muted">Billable segments</dt><dd
+            <dt class="text-text-muted">Estimated segments</dt><dd
               id="sms-units"
               class="text-text font-semibold tabular-nums"
             >
@@ -187,7 +177,7 @@ import { Icon } from 'astro-icon/components';
               id="sms-window"
               class="text-text font-semibold text-right"
             >
-              24/7 eligible
+              Confirm with your provider
             </dd>
           </div>
         </dl>
@@ -216,9 +206,9 @@ import { Icon } from 'astro-icon/components';
           </p>
         </div>
         <a
-          href="/contact?topic=sms-credits"
+          href="/docs/sms-gateway"
           class="mt-6 inline-flex items-center justify-center gap-2 bg-primary text-white font-semibold rounded-lg px-5 py-3 text-sm hover:opacity-90"
-          >Request verified SMS pricing <Icon name="lucide:arrow-up-right" class="w-4 h-4" /></a
+          >Set up your SMS provider <Icon name="lucide:arrow-up-right" class="w-4 h-4" /></a
         >
       </aside>
     </div>
@@ -235,7 +225,6 @@ import { Icon } from 'astro-icon/components';
       const number = root.querySelector<HTMLInputElement>('#sms-volume-number');
       const message = root.querySelector<HTMLTextAreaElement>('#sms-message');
       const rate = root.querySelector<HTMLInputElement>('#sms-rate');
-      const autoRate = root.querySelector<HTMLInputElement>('#sms-auto-rate');
       const text = (id: string, value: string) => {
         const target = root.querySelector<HTMLElement>(id);
         if (target) target.textContent = value;
@@ -244,26 +233,7 @@ import { Icon } from 'astro-icon/components';
       const render = () => {
         const count = Math.max(1000, Math.min(10000000, Number(number?.value) || 1000));
         const segments = calculateSmsSegments(message?.value || '');
-        const exampleTierRate =
-          count >= 250000 ? 0.75 : count >= 50000 ? 0.9 : count >= 10000 ? 1.05 : 1.2;
-        const exampleTierLabel =
-          count >= 250000
-            ? '250,000+'
-            : count >= 50000
-              ? '50,000+'
-              : count >= 10000
-                ? '10,000+'
-                : '1,000+';
-        const useTier = autoRate?.checked !== false;
-        if (rate) {
-          rate.disabled = useTier;
-          if (useTier) rate.value = exampleTierRate.toFixed(2);
-        }
         const price = Math.max(0, Math.min(100, Number(rate?.value) || 0));
-        text(
-          '#sms-rate-tier',
-          useTier ? 'Illustrative tier · ' + exampleTierLabel : 'Custom planning assumption'
-        );
         const units = count * segments.segments;
         const route =
           root.querySelector<HTMLInputElement>('input[name="sms-route"]:checked')?.value ||
@@ -272,11 +242,17 @@ import { Icon } from 'astro-icon/components';
         text('#sms-encoding', segments.encoding + ' · ' + segments.units + ' encoded units');
         text('#sms-characters', fmt(segments.chars));
         text('#sms-segments', fmt(segments.segments));
-        text('#sms-estimate', 'KES ' + fmt(Math.round(units * price * 100) / 100));
+        text(
+          '#sms-estimate',
+          rate?.value ? 'KES ' + fmt(Math.round(units * price * 100) / 100) : '—'
+        );
         text('#sms-recipients', fmt(count));
         text('#sms-segment-total', fmt(segments.segments));
         text('#sms-units', fmt(units));
-        text('#sms-window', route === 'promotional' ? '07:00–19:00 EAT' : '24/7 if approved');
+        text(
+          '#sms-window',
+          route === 'promotional' ? 'Provider promotional window' : 'Provider transactional window'
+        );
       };
       volume?.addEventListener('input', () => {
         if (number && volume) number.value = volume.value;
@@ -290,7 +266,6 @@ import { Icon } from 'astro-icon/components';
       });
       message?.addEventListener('input', render);
       rate?.addEventListener('input', render);
-      autoRate?.addEventListener('change', render);
       root
         .querySelectorAll<HTMLInputElement>('input[name="sms-route"]')
         .forEach((el) => el.addEventListener('change', render));

@@ -60,9 +60,9 @@ export const contactFAQs: ContactFAQ[] = [
       'Yes. Our merchant onboarding team assists you step-by-step through Daraja portal configuration, production shortcode provisioning, C2B callback URLs, and live STK testing.',
   },
   {
-    question: 'Can we integrate our existing Africa’s Talking Bulk SMS account (BYOC)?',
+    question: 'Can we use our own SMS provider account?',
     answer:
-      'Absolutely. With Bring Your Own Carrier (BYOC), you connect your existing Africa’s Talking API key and Alphanumeric Sender ID directly with zero markup on telco SMS rates.',
+      'Yes. Select a provider offered in your MarkChat Core workspace and connect an account your business owns. Your provider bills you directly for messaging.',
   },
   {
     question: 'Do you offer guided product demonstrations for our team?',

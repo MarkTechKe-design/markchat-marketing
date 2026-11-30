@@ -13,7 +13,7 @@ difficulty: "Beginner"
 
 Welcome to **MarkChat** — the conversational commerce and customer engagement platform built specifically for Kenyan enterprises and fast-growing businesses.
 
-The MarkChat workspace brings customer conversations together with Kenyan payment and messaging tools: **Safaricom M-Pesa Daraja STK Pushes**, **Africa's Talking Bulk SMS**, and **bilingual Markcopilot AI (English, Swahili, and Sheng)**.
+The MarkChat workspace brings customer conversations together with Kenyan payment and messaging tools: **Safaricom M-Pesa Daraja STK Pushes**, **bring-your-own SMS**, and **bilingual Markcopilot AI (English, Swahili, and Sheng)**.
 
 ---
 
@@ -25,10 +25,10 @@ MarkChat unifies all these high-velocity customer communication streams into a s
 
 ### Core Architectural Pillars
 
-1. **Unified Omnichannel Inbox:** Manage customer conversations from WhatsApp Business Cloud API, Instagram DMs, Facebook Messenger, Africa's Talking Bulk SMS, Website Live Chat, Telegram, and Email inside one collaborative workspace.
+1. **Unified Omnichannel Inbox:** Manage customer conversations from WhatsApp Business Cloud API, Instagram DMs, Facebook Messenger, SMS with your own supported provider, Website Live Chat, Telegram, and Email inside one collaborative workspace.
 2. **In-Chat M-Pesa STK Checkout (`/stk`):** Agents trigger instant Safaricom SIM Toolkit PIN prompts to customer handsets directly inside conversation threads, receiving real-time cryptographic transaction confirmation.
-3. **Four Native Mobile Money Modes:** Support for Dedicated Paybill, Buy Goods Till numbers, Shared Bank Paybills (e.g., Equity 247247, KCB 522522 with account routing), and real-time Android forwarder sync for Pochi la Biashara.
-4. **Africa's Talking Telephony & SMS:** Native Alphanumeric Sender ID support, prepaid Kenyan SMS bundles, and Bring Your Own Carrier (BYOC) routing with zero platform markup.
+3. **M-Pesa Verification:** Use an eligible merchant Paybill or Buy Goods Till with authorized Daraja credentials.
+4. **Bring Your Own SMS Provider:** Connect an account you own with a supported SMS provider in MarkChat Core. Your provider handles sender approval and messaging charges.
 5. **Markcopilot Dual-Mode AI:** Context-aware AI assistants that answer customer inquiries 24/7 in English and Swahili using uploaded knowledge vault PDFs, plus 1-click agent reply generation.
 6. **Multi-Tenant Team Governance:** Granular Role-Based Access Control (RBAC), team queues, conversation assignment, custom tags, and canned response shortcuts.
 
@@ -54,7 +54,7 @@ MarkChat's architecture separates customer communication channels from underlyin
 ┌────────────────────────────────────────────────────────┐
 │             Kenyan Financial Infrastructure            │
 │  - Safaricom Daraja C2B     - STK Push (/stk)          │
-│  - TransID Replay Shield    - Pochi Android Bridge     │
+│  - TransID Replay Shield                              │
 └────────────────────────────────────────────────────────┘
 ```
 
@@ -67,7 +67,7 @@ Before configuring your MarkChat workspace, ensure you have:
 - Your company details and official support contact information.
 - Meta Business Manager access (if connecting WhatsApp Cloud or Instagram DMs).
 - Safaricom Daraja Developer credentials or an active Paybill/Till number (if configuring mobile money).
-- Africa's Talking API credentials or an alphanumeric sender ID (if utilizing Bulk SMS).
+- The credentials and approved sender from an SMS provider available in your workspace (if using SMS).
 
 ---
 
@@ -76,8 +76,8 @@ Before configuring your MarkChat workspace, ensure you have:
 To get your team operational quickly, follow this implementation roadmap:
 
 1. **Step 1: Set Up Workspace Profiles** — Configure your business hours, support email, and brand colors in [Workspace Setup & Team Onboarding](/docs/workspace-setup).
-2. **Step 2: Connect Your Primary Channel** — Install the [Website Live Chat Widget](/docs/website-live-chat) or configure the [WhatsApp Business Cloud API](/docs/whatsapp-cloud).
-3. **Step 3: Enable M-Pesa Checkout** — Connect your Daraja credentials or Android bridge following the [Safaricom M-Pesa Setup Guide](/docs/mpesa-setup).
+2. **Step 2: Connect Your Primary Channel** — Install the [Website Live Chat Widget](/docs/website-live-chat) or configure the [WhatsApp Business Cloud API](/docs/whatsapp-cloud). To connect SMS, follow the [BYO SMS setup guide](/docs/sms-gateway).
+3. **Step 3: Enable M-Pesa Checkout** — Connect your authorized Daraja credentials following the [Safaricom M-Pesa Setup Guide](/docs/mpesa-setup).
 4. **Step 4: Train Markcopilot AI** — Upload your shop catalogs and pricing sheets via [Markcopilot AI Knowledge Vault](/docs/markcopilot-ai).
 5. **Step 5: Invite Your Team** — Add your support and sales agents with appropriate permissions under [Shared Team Inbox & Collaboration](/docs/team-collaboration).
 

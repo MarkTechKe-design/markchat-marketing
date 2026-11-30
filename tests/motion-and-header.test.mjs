@@ -112,9 +112,8 @@ test('Brand-colored marquee icon tiles preserve distinct light/dark palettes and
       animation: 'animation: mc-marquee-right 48s linear infinite;',
       brands: [
         ['Safaricom M-Pesa Daraja', 'bg-[#43B02A]/12', 'dark:text-[#4ADE80]'],
-        ['Pochi la Biashara Sync', 'bg-[#0D9488]/12', 'dark:text-[#2DD4BF]'],
         ['Shared Bank Paybill', 'bg-[#1D4ED8]/12', 'dark:text-[#93C5FD]'],
-        ["Africa's Talking SMS", 'bg-[#F59E0B]/14', 'dark:text-[#FBBF24]'],
+        ['BYO SMS Provider', 'bg-[#F59E0B]/14', 'dark:text-[#FBBF24]'],
         ['Shopify', 'bg-[#95BF47]/15', 'dark:text-[#A3E635]'],
         ['REST APIs & Webhooks', 'bg-[#7C3AED]/12', 'dark:text-[#C4B5FD]'],
         ['Google SSO', 'bg-[#EA4335]/12', 'dark:text-[#FCA5A5]'],

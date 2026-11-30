@@ -133,5 +133,5 @@ If you enable strict validation in **Settings > Safaricom M-Pesa > Validation Ru
 ## Related Documentation
 
 - [Safaricom M-Pesa Setup & STK Prompting](/docs/mpesa-setup)
-- [Pochi la Biashara & Till Android Sync](/docs/pochi-android-bridge)
+- [M-Pesa Verification for Pochi and Personal Lines](/docs/pochi-android-bridge)
 - [M-Pesa Daraja & Callback Troubleshooting](/docs/troubleshooting-mpesa)

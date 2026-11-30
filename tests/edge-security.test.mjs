@@ -136,6 +136,47 @@ test('deterministic Product Guide never fabricates prices or claims fund custody
   assert.doesNotMatch(published, /escrow/i);
 });
 
+test('SMS buying and payment confirmation questions use verified guidance without querying the model', async (t) => {
+  let modelCalls = 0;
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const { pathname } = new URL(url);
+    if (pathname === '/api/v1/billing/plans') {
+      return Response.json({ plans: [{ name: 'Starter', priceKes: 1500, features: [] }] });
+    }
+    if (pathname === '/v1/chat/completions') {
+      modelCalls++;
+      return Response.json({
+        choices: [{ message: { content: 'Add credit to your MarkChat wallet to send SMS.' } }],
+      });
+    }
+    throw new Error('Unexpected request: ' + pathname);
+  });
+  const env = {
+    CONTROL_PLANE_API_URL: 'https://control.example.net',
+    AI_API_KEY: 'test-token',
+    AI_API_BASE_URL: 'https://assistant.example.net',
+    MARKCHAT_RATE_DB: fakeD1(),
+    RATE_HASH_SECRET,
+  };
+  const response = await askAssistant({
+    request: request('/api/markcopilot', { question: 'How do I pay for SMS?' }),
+    env,
+  });
+  const answer = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(answer.mode, 'guide');
+  assert.match(answer.answer, /pay your SMS provider directly/);
+  assert.doesNotMatch(answer.answer, /MarkChat wallet/);
+  const payment = await askAssistant({
+    request: request('/api/markcopilot', {
+      question: 'Can I verify an M-Pesa payment from a confirmation SMS?',
+    }),
+    env,
+  });
+  assert.match((await payment.json()).answer, /M-Pesa STK Push and Paybill\/Till verification/);
+  assert.equal(modelCalls, 0);
+});
+
 test('widget never interpolates user or AI messages into innerHTML or bundles secrets', () => {
   const widget = readFileSync('src/components/common/MarkcopilotWidget.astro', 'utf8');
   const lead = readFileSync('functions/api/leads.ts', 'utf8');

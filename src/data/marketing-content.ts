@@ -10,7 +10,7 @@
  * Each entry includes:
  * 1. Title, subtitle, badge & icon
  * 2. Deep architectural overview
- * 3. 3-step "How to Connect / How it Works" setup guide with Kenyan context (Daraja / Africa's Talking)
+ * 3. 3-step "How to Connect / How it Works" setup guide with Kenyan context (Daraja / supported SMS providers)
  * 4. Kenyan business benefits (M-Pesa STK, WhatsApp, automated receipts)
  * 5. CTA action block
  */
@@ -28,6 +28,7 @@ export interface MarketingPageItem {
     step: number;
     title: string;
     description: string;
+    guide?: { label: string; href: string };
   }[];
   benefits: {
     title: string;
@@ -96,7 +97,7 @@ export const productPages: MarketingPageItem[] = [
       {
         title: 'Real-Time WhatsApp & SMS Integration',
         description:
-          'Operates simultaneously across Meta Cloud API, Africa’s Talking SMS, and Instagram Direct Messages.',
+          'Operates simultaneously across Meta Cloud API, SMS through your own provider, and Instagram Direct Messages.',
       },
     ],
     cta: {
@@ -316,9 +317,10 @@ export const productPages: MarketingPageItem[] = [
       },
       {
         step: 2,
-        title: 'Configure Daraja & Telco Gateways',
+        title: 'Configure Your Provider Accounts',
         description:
-          'Input your Safaricom Daraja Consumer Keys, Africa’s Talking API credentials, and Meta Cloud API tokens in .env.',
+          'Configure Safaricom Daraja and Meta Cloud credentials for the deployment. In your Core workspace, add an SMS inbox under Settings → Inboxes using the supported provider account you own.',
+        guide: { label: 'Set up SMS in Core', href: '/docs/sms-gateway' },
       },
       {
         step: 3,
@@ -421,67 +423,6 @@ export const featuresPages: MarketingPageItem[] = [
     },
   },
   {
-    slug: 'android-sms-bridge',
-    title: 'Android SMS Bridge & Mobile Money Sync',
-    subtitle:
-      'Stream Pochi la Biashara and Buy Goods Till SMS notifications directly into your customer timeline in real time.',
-    badge: 'Bridge Gateway',
-    category: 'Features',
-    icon: 'lucide:smartphone',
-    overview:
-      'Kenyan micro-merchants and retail shops rely heavily on Pochi la Biashara and Buy Goods Till numbers that lack direct Daraja C2B webhook callbacks. The MarkChat Android SMS Bridge runs as a lightweight service on your merchant phone, securely reading incoming payment SMS messages and syncing them into your MarkChat workspace automatically.',
-    keyStats: [
-      { value: 'Real-Time', label: 'Payment Sync' },
-      { value: 'Zero Code', label: 'Setup in 2 Minutes' },
-      { value: 'End-to-End', label: 'Encrypted Forwarding' },
-    ],
-    howToConnect: [
-      {
-        step: 1,
-        title: 'Download Android Bridge APK',
-        description:
-          'Install the official MarkChat Bridge application on the dedicated Android phone holding your business SIM card.',
-      },
-      {
-        step: 2,
-        title: 'Scan Workspace Pair Code',
-        description:
-          'Scan the pairing QR code from your MarkChat workspace settings to establish a secure encrypted websocket tunnel.',
-      },
-      {
-        step: 3,
-        title: 'Automatic In-Chat Receipt Matching',
-        description:
-          'Whenever Safaricom sends an incoming payment SMS, transaction codes and amounts are mapped directly to open conversations.',
-      },
-    ],
-    benefits: [
-      {
-        title: 'Zero Daraja Developer Credentials Required',
-        description:
-          'Start automating payment verification for Pochi la Biashara and standard Till lines without complex telco paperwork.',
-      },
-      {
-        title: 'Eliminates Manual Forwarding Deception',
-        description:
-          'Shop staff no longer have to pass around a physical phone to verify whether customer M-Pesa deposits arrived.',
-      },
-      {
-        title: 'Direct Customer Timeline Attachment',
-        description:
-          'Receipt details and transaction codes are automatically attached to the buyer’s WhatsApp or SMS conversation history.',
-      },
-    ],
-    cta: {
-      title: 'Automate Pochi la Biashara and Till payment tracking',
-      description: 'Download the Android bridge and connect your merchant phone today.',
-      primaryLabel: 'Get Android Bridge APK',
-      primaryHref: '/resources/downloads',
-      secondaryLabel: 'Read Bridge Setup Guide',
-      secondaryHref: '/docs/sms-gateway',
-    },
-  },
-  {
     slug: 'website-live-chat',
     title: 'High-Performance Website Live Chat',
     subtitle:
@@ -562,13 +503,12 @@ export const featuresPages: MarketingPageItem[] = [
         step: 1,
         title: 'Select Communication Gateways',
         description:
-          'Enable WhatsApp Cloud, Africa’s Talking SMS, Instagram, and Email from the channels dashboard.',
+          'Enable WhatsApp Cloud, Instagram, or Email, or add an SMS inbox with a supported provider account.',
       },
       {
         step: 2,
         title: 'Authenticate Official Business Accounts',
-        description:
-          'Log in via Meta Embedded Signup and input your SMS Alphanumeric Sender ID credentials.',
+        description: 'Connect each channel using its provider credentials and approved sender.',
       },
       {
         step: 3,
@@ -586,7 +526,7 @@ export const featuresPages: MarketingPageItem[] = [
       {
         title: 'Channel Failover Routing',
         description:
-          'If a customer’s WhatsApp is offline, urgent order updates automatically fail over to Bulk SMS.',
+          'For SMS updates, use a connected provider and message only customers who have agreed to receive them.',
       },
       {
         title: 'Lower Overall Communication Costs',
@@ -911,8 +851,7 @@ export const featuresPages: MarketingPageItem[] = [
   {
     slug: 'conversation-infra',
     title: 'Conversation Infrastructure & Webhooks',
-    subtitle:
-      'Enterprise-grade messaging webhooks, telco SS7 routing, and sub-second event delivery for developers.',
+    subtitle: 'Messaging webhooks and integration tools for developers.',
     badge: 'API & Infra',
     category: 'Features',
     icon: 'lucide:network',
@@ -953,11 +892,6 @@ export const featuresPages: MarketingPageItem[] = [
         title: 'Automated Exponential Backoff Retries',
         description:
           'If your internal server experiences temporary downtime, MarkChat queues and retries events safely.',
-      },
-      {
-        title: 'Dedicated Direct Telco SS7 Routes',
-        description:
-          'Delivery depends on approved carrier routes, sender registration, network conditions, and recipient availability.',
       },
     ],
     cta: {
@@ -1184,7 +1118,7 @@ export const solutionsPages: MarketingPageItem[] = [
         step: 2,
         title: 'Link Safaricom Paybill or Till',
         description:
-          'Connect your Daraja C2B credentials or Pochi la Biashara sync app for automated receipting.',
+          'Connect authorized Daraja C2B credentials for eligible merchant payment workflows.',
       },
       {
         step: 3,
@@ -1228,7 +1162,7 @@ export const solutionsPages: MarketingPageItem[] = [
     category: 'Solutions',
     icon: 'lucide:megaphone',
     overview:
-      'Email marketing in East Africa yields low open rates. MarkChat gives growth marketers direct access to Kenya’s most effective communication channels: official WhatsApp Cloud broadcasts and Bulk SMS with 98% open rates.',
+      'Plan customer outreach through WhatsApp and SMS. Connect your own supported SMS provider and confirm sender approval, usage rates, and consent requirements before sending.',
     keyStats: [
       { value: '98%', label: 'Average Open Rate' },
       { value: '65%+', label: 'Campaign Click-Through' },
@@ -1262,8 +1196,7 @@ export const solutionsPages: MarketingPageItem[] = [
       },
       {
         title: 'Direct Telco Carrier Routing',
-        description:
-          'Priority SS7 routing across Safaricom, Airtel, and Telkom ensures high-speed message delivery.',
+        description: 'SMS delivery depends on the route and sender approved by your provider.',
       },
       {
         title: 'Automated Two-Way Conversations',
@@ -1428,7 +1361,7 @@ export const solutionsPages: MarketingPageItem[] = [
         step: 2,
         title: 'Configure Custom Gateways & SSO',
         description:
-          'Set up dedicated Safaricom Daraja shortcodes, private SMS SS7 routes, and SAML/OAuth SSO.',
+          'Discuss authorized Daraja setup, your own supported SMS provider, and workspace sign-in requirements.',
       },
       {
         step: 3,
@@ -1711,23 +1644,17 @@ export const solutionsPages: MarketingPageItem[] = [
     slug: 'local-businesses',
     title: 'MarkChat for Local Kenyan Businesses & Dukas',
     subtitle:
-      'Sync Pochi la Biashara and personal Till lines with Instagram sales and WhatsApp orders with zero developer setup.',
+      'Manage Instagram and WhatsApp inquiries and keep track of customer orders in a shared inbox.',
     badge: 'Local Retail',
     category: 'Solutions',
     icon: 'lucide:store',
     overview:
-      'Hundreds of thousands of Kenyan entrepreneurs trade on personal Pochi la Biashara lines and Instagram pages. MarkChat eliminates the need for formal developer APIs, using a simple Android sync app to automate receipts.',
-    keyStats: [
-      { value: '0', label: 'Corporate Paybill Required' },
-      { value: 'Workflow', label: 'Works with Pochi Lines' },
-      { value: '2 min', label: 'Phone App Installation' },
-    ],
+      'Retailers can use MarkChat Core to share customer conversations across the team. For automatic M-Pesa verification, use an eligible merchant Paybill or Till with authorized Daraja credentials.',
     howToConnect: [
       {
         step: 1,
-        title: 'Install Android Companion App',
-        description:
-          'Install MarkChat Sync on your merchant phone receiving Safaricom M-Pesa notifications.',
+        title: 'Set Up Your Workspace',
+        description: 'Invite the team members who manage customer questions and orders.',
       },
       {
         step: 2,
@@ -1737,9 +1664,9 @@ export const solutionsPages: MarketingPageItem[] = [
       },
       {
         step: 3,
-        title: 'Automate Instant Payment Alerts',
+        title: 'Check Your Payment Setup',
         description:
-          'When a buyer sends money via Pochi, funds are matched to the open chat in under 2 seconds.',
+          'Connect an eligible Daraja merchant account or confirm payment directly in your provider account.',
       },
     ],
     benefits: [
@@ -1749,9 +1676,9 @@ export const solutionsPages: MarketingPageItem[] = [
           'Let multiple family members or staff reply to DMs simultaneously without sharing account passwords.',
       },
       {
-        title: 'Defeat Fake M-Pesa SMS Scams',
+        title: 'Confirm Payments Before Fulfillment',
         description:
-          'The app verifies that actual funds hit your phone before you hand over merchandise to riders.',
+          'Check verified payment records before releasing goods to a customer or rider.',
       },
       {
         title: 'Automated Customer Address Collection',
@@ -2025,7 +1952,6 @@ export const solutionsPages: MarketingPageItem[] = [
     keyStats: [
       { value: '47', label: 'Kenyan Counties Supported' },
       { value: 'Workflow', label: 'e-Citizen Integration Ready' },
-      { value: 'Sub-Kes 0.3', label: 'Citizen SMS Cost' },
     ],
     howToConnect: [
       {
@@ -2154,7 +2080,7 @@ export const solutionsPages: MarketingPageItem[] = [
         step: 1,
         title: 'Connect Dispatch Channels & SMS',
         description:
-          'Integrate Africa’s Talking Bulk SMS for low-cost delivery updates and WhatsApp for interactive support.',
+          'Connect a supported SMS account for delivery updates and WhatsApp for interactive support.',
       },
       {
         step: 2,
@@ -2427,7 +2353,7 @@ export const resourcesPages: MarketingPageItem[] = [
       {
         title: 'Realistic Mock Payload Fixtures',
         description:
-          'Accurate JSON mocks for Safaricom Paybill, Buy Goods Till, and Pochi la Biashara callbacks.',
+          'Example JSON for authorized Safaricom Daraja Paybill and Buy Goods Till callbacks.',
       },
       {
         title: 'CI/CD Pipeline Automated Testing',
@@ -2546,7 +2472,7 @@ export const resourcesPages: MarketingPageItem[] = [
       {
         title: 'Optimized Character Counts for SMS',
         description:
-          'SMS templates are engineered to stay strictly within 160 characters to save carrier credits.',
+          'Check message encoding and segment length to estimate usage with your SMS provider.',
       },
       {
         title: 'Culturally Natural Phrasing',
@@ -2567,7 +2493,7 @@ export const resourcesPages: MarketingPageItem[] = [
     slug: 'tools',
     title: 'Free Kenyan Merchant Tools',
     subtitle:
-      'Free M-Pesa transaction fee calculator, SMS character & credit estimator, and WhatsApp link generator.',
+      'Free M-Pesa transaction fee calculator, SMS character and segment estimator, and WhatsApp link generator.',
     badge: 'Calculators',
     category: 'Resources',
     icon: 'lucide:calculator',
@@ -2810,24 +2736,20 @@ export const resourcesPages: MarketingPageItem[] = [
   {
     slug: 'downloads',
     title: 'MarkChat Desktop & Mobile Companion Apps',
-    subtitle:
-      'Download MarkChat native desktop apps for macOS & Windows, plus the lightweight Android M-Pesa Sync agent.',
+    subtitle: 'Find resources for using MarkChat on macOS and Windows.',
     badge: 'Apps',
     category: 'Resources',
     icon: 'lucide:download',
-    overview:
-      'Stay connected on whatever device you work from. MarkChat offers native desktop apps with native system notifications for agents, and our Android companion app for automated Pochi and Till receipting.',
+    overview: 'Access your team workspace and customer conversations from your desktop.',
     keyStats: [
       { value: 'macOS', label: 'Apple Silicon & Intel' },
       { value: 'Windows', label: '64-bit Installer' },
-      { value: 'Android', label: 'Lightweight APK' },
     ],
     howToConnect: [
       {
         step: 1,
         title: 'Download App for Your Operating System',
-        description:
-          'Choose the appropriate build for your Mac, Windows workstation, or Android smartphone.',
+        description: 'Choose the appropriate build for your Mac or Windows workstation.',
       },
       {
         step: 2,
@@ -2853,19 +2775,14 @@ export const resourcesPages: MarketingPageItem[] = [
         description:
           'Keep your workspace open in the background without cluttering dozens of browser tabs.',
       },
-      {
-        title: 'Android M-Pesa Notification Forwarder',
-        description:
-          'Captures Pochi la Biashara SMS alerts directly from your phone SIM card with sub-second latency.',
-      },
     ],
     cta: {
       title: 'Download MarkChat for your device',
       description: 'Faster performance and instant desktop notifications.',
       primaryLabel: 'Download for macOS / Windows',
       primaryHref: '/register',
-      secondaryLabel: 'Get Android Sync App',
-      secondaryHref: '/integrations/pochi-la-biashara-sync',
+      secondaryLabel: 'Workspace Setup',
+      secondaryHref: '/docs/introduction',
     },
   },
   {
@@ -2888,7 +2805,7 @@ export const resourcesPages: MarketingPageItem[] = [
         step: 1,
         title: 'Check Live Service Metrics',
         description:
-          'View real-time status across WhatsApp Cloud, Safaricom Daraja, Africa’s Talking, and Webhooks.',
+          'Check your channel provider or Safaricom Daraja for any issues affecting connected services.',
       },
       {
         step: 2,

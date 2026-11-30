@@ -33,6 +33,65 @@ export interface LegalPolicy {
   auditTrail: LegalPolicyAuditItem[];
 }
 
+const SMS_POLICY_CLAUSES = {
+  processorExample: 'your configured SMS provider',
+  privacyProvider:
+    '<li><strong>SMS provider:</strong> Your organization configures its own supported provider account for SMS delivery.</li>',
+  termsBilling:
+    'Third-party telecommunications usage charges (such as WhatsApp template messaging fees paid to Meta or SMS usage on your messaging provider account) are billed under your agreement with the provider. In MarkChat Core, SMS requires an account you own with a supported provider. That provider handles SMS usage charges and Sender ID approval.',
+  dpaProvider:
+    '<li><strong>SMS providers:</strong> Your organization’s chosen supported provider handles SMS delivery.</li>',
+};
+
+// Match the previously published clauses, including punctuation encoded by the editor.
+const legacySmsProvider = "Africa(?:['’ʼ]|&(?:amp;)?(?:rsquo|apos|#0?39|#8217);)s Talking";
+const SUPERSEDED_SMS_CLAUSES: Partial<Record<string, Array<[RegExp, string]>>> = {
+  'privacy-policy': [
+    [
+      new RegExp(legacySmsProvider + ' Bulk SMS(?=, or Safaricom M-Pesa Daraja)'),
+      SMS_POLICY_CLAUSES.processorExample,
+    ],
+    [
+      new RegExp(
+        '<li>\\s*<strong>' +
+          legacySmsProvider +
+          ' Ltd \\(Kenya\\):</strong>\\s+Authorized telecommunications gateway for dispatching Bulk SMS, two-way shortcodes, and USSD routing across Kenyan mobile operators\\.\\s*</li>'
+      ),
+      SMS_POLICY_CLAUSES.privacyProvider,
+    ],
+  ],
+  'terms-of-service': [
+    [
+      new RegExp(
+        'Third-party telecommunications usage charges \\(such as WhatsApp template messaging fees paid to Meta or bulk SMS units paid to ' +
+          legacySmsProvider +
+          '\\) are billed based on consumption under your direct or bridged provider agreements\\.'
+      ),
+      SMS_POLICY_CLAUSES.termsBilling,
+    ],
+  ],
+  'data-processing-agreement': [
+    [
+      new RegExp(
+        '<li>\\s*<strong>' +
+          legacySmsProvider +
+          ' Ltd:</strong>\\s+Carrier-grade SMS gateway connectivity across Safaricom, Airtel Kenya, and Telkom Kenya\\.\\s*</li>'
+      ),
+      SMS_POLICY_CLAUSES.dpaProvider,
+    ],
+  ],
+};
+
+export function normalizePublishedSmsClauses(policy: LegalPolicy): LegalPolicy {
+  if (policy.status !== 'published') return policy;
+  const replacements = SUPERSEDED_SMS_CLAUSES[policy.slug] ?? [];
+  const content = replacements.reduce(
+    (text, [superseded, current]) => text.replace(superseded, current),
+    policy.content
+  );
+  return content === policy.content ? policy : { ...policy, content };
+}
+
 export const DEFAULT_LEGAL_POLICIES: LegalPolicy[] = [
   {
     id: 'legal-1',
@@ -76,7 +135,7 @@ export const DEFAULT_LEGAL_POLICIES: LegalPolicy[] = [
       <p>Under the Kenya Data Protection Act, 2019, data responsibilities are allocated based on control over processing:</p>
       <ul>
         <li><strong>MarkChat as Data Controller:</strong> We act as the Data Controller with respect to account registration information, billing details, website telemetry, and sales inquiries submitted directly to MarkChat by our merchant clients or website visitors.</li>
-        <li><strong>MarkChat as Data Processor:</strong> When our merchant clients connect communication channels (such as WhatsApp Business Cloud API, Africa’s Talking Bulk SMS, or Safaricom M-Pesa Daraja) to MarkChat, the merchant is the Data Controller of their end-buyers' conversations, orders, and payment records. MarkChat processes such customer communications strictly on the merchant’s documented instructions and pursuant to our Data Processing Agreement (DPA).</li>
+        <li><strong>MarkChat as Data Processor:</strong> When our merchant clients connect communication channels (such as WhatsApp Business Cloud API, ${SMS_POLICY_CLAUSES.processorExample}, or Safaricom M-Pesa Daraja) to MarkChat, the merchant is the Data Controller of their end-buyers' conversations, orders, and payment records. MarkChat processes such customer communications strictly on the merchant’s documented instructions and pursuant to our Data Processing Agreement (DPA).</li>
       </ul>
 
       <h2>3. Categories of Information We Collect</h2>
@@ -120,7 +179,7 @@ export const DEFAULT_LEGAL_POLICIES: LegalPolicy[] = [
       <p>MarkChat utilizes trusted infrastructure providers to deliver reliable enterprise telecommunications. All sub-processors are bound by strict confidentiality and data protection obligations:</p>
       <ul>
         <li><strong>Safaricom PLC (Kenya):</strong> Safaricom Daraja API for processing customer M-Pesa STK push requests and C2B transaction callbacks.</li>
-        <li><strong>Africa’s Talking Ltd (Kenya):</strong> Authorized telecommunications gateway for dispatching Bulk SMS, two-way shortcodes, and USSD routing across Kenyan mobile operators.</li>
+        ${SMS_POLICY_CLAUSES.privacyProvider}
         <li><strong>Meta Platforms Ireland Ltd:</strong> WhatsApp Business Cloud API infrastructure for high-throughput customer messaging.</li>
         <li><strong>Cloud Hosting & Data Centers:</strong> Tier-3 cloud data center facilities with ISO/IEC 27001 and SOC 2 Type II certifications.</li>
       </ul>
@@ -213,7 +272,7 @@ export const DEFAULT_LEGAL_POLICIES: LegalPolicy[] = [
       </ul>
 
       <h2>5. Subscription Fees, Billing & Fair Usage</h2>
-      <p>MarkChat subscription tiers (Starter, Pro, Enterprise) are billed in Kenya Shillings (KES) on a monthly or annual basis. Subscriptions automatically renew unless cancelled prior to the end of the current billing cycle. Third-party telecommunications usage charges (such as WhatsApp template messaging fees paid to Meta or bulk SMS units paid to Africa’s Talking) are billed based on consumption under your direct or bridged provider agreements.</p>
+      <p>MarkChat subscription tiers (Starter, Pro, Enterprise) are billed in Kenya Shillings (KES) on a monthly or annual basis. Subscriptions automatically renew unless cancelled prior to the end of the current billing cycle. ${SMS_POLICY_CLAUSES.termsBilling}</p>
 
       <h2>6. Intellectual Property & License</h2>
       <p>MarkChat retains all right, title, and interest in and to the platform, including software code, visual design, user interfaces, documentation, logos, and trademarks. You are granted a non-exclusive, non-transferable, revocable license to access and use the platform solely for your internal commercial operations in accordance with these Terms.</p>
@@ -453,7 +512,7 @@ export const DEFAULT_LEGAL_POLICIES: LegalPolicy[] = [
       <p>The Customer grants general written authorization to MarkChat to engage the following sub-processors for specialized telecommunications infrastructure:</p>
       <ul>
         <li><strong>Safaricom PLC:</strong> M-Pesa Daraja payment callbacks and STK prompt orchestration.</li>
-        <li><strong>Africa’s Talking Ltd:</strong> Carrier-grade SMS gateway connectivity across Safaricom, Airtel Kenya, and Telkom Kenya.</li>
+        ${SMS_POLICY_CLAUSES.dpaProvider}
         <li><strong>Meta Platforms Ireland Ltd:</strong> WhatsApp Business Cloud API messaging infrastructure.</li>
       </ul>
       <p>MarkChat guarantees that all sub-processors are bound by data protection obligations no less protective than those set forth in this DPA.</p>
