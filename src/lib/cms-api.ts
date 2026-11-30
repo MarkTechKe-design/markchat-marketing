@@ -4479,14 +4479,20 @@ export async function deleteCmsItem(
 
 /** About is SSG: only published bridge content enters a public build. */
 export async function fetchAboutContent(): Promise<AboutContent> {
+  const requirePublished =
+    typeof window === 'undefined' && import.meta.env?.ABOUT_CMS_REQUIRE_PUBLISHED === '1';
   try {
-    const res = await apiFetch(`${BRIDGE_API_URL}/api/public/about/settings`, {
+    const res = await fetch(`${BRIDGE_API_URL}/api/public/about/settings`, {
       headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(5000),
+      redirect: 'error',
+      cache: 'no-store',
     });
-    if (res.ok) return readPublishedAboutContent(await res.json());
+    if (res.ok) return readPublishedAboutContent(await res.json(), requirePublished);
   } catch {
-    // Public pages remain readable when the bridge is unavailable.
+    // Unconfigured builds keep reviewed defaults; publishing builds must never silently use them.
   }
+  if (requirePublished) throw new Error('Unable to load the complete published About CMS record.');
   return normalizeAboutContent(null);
 }
 
@@ -4494,6 +4500,7 @@ export async function fetchAboutContent(): Promise<AboutContent> {
 export async function adminFetchAboutContent(): Promise<AboutContent> {
   if (!getAdminToken()) throw new Error('A CMS administrator session is required.');
   const res = await apiFetch(`${BRIDGE_API_URL}/api/admin/cms/about/settings`, {
+    redirect: 'error',
     headers: {
       Accept: 'application/json',
       Authorization: `Bearer ${getAdminToken()}`,
@@ -4510,18 +4517,24 @@ export async function adminFetchAboutContent(): Promise<AboutContent> {
 export async function updateAboutContent(content: AboutContent): Promise<AboutContent> {
   if (!getAdminToken()) throw new Error('A CMS administrator session is required.');
   if (!isCompleteAboutContent(content)) throw new Error('Invalid About content.');
+  const normalized = normalizeAboutContent(content);
   const res = await apiFetch(`${BRIDGE_API_URL}/api/admin/cms/about/settings`, {
     method: 'POST',
+    redirect: 'error',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${getAdminToken()}`,
     },
-    body: JSON.stringify({ content }),
+    body: JSON.stringify({ content: normalized }),
   });
   if (!res.ok) throw new Error('The About CMS did not acknowledge the save.');
   const result = (await res.json()) as { content?: unknown; saved?: boolean };
   if (result.saved !== true || !isCompleteAboutContent(result.content)) {
     throw new Error('The About CMS did not return a confirmed, valid saved record.');
   }
-  return normalizeAboutContent(result.content);
+  const saved = normalizeAboutContent(result.content);
+  if (JSON.stringify(saved) !== JSON.stringify(normalized)) {
+    throw new Error('The About CMS acknowledged different content. Reload before retrying.');
+  }
+  return saved;
 }

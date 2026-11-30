@@ -35,6 +35,50 @@ fees depend on configuration. Do not publish a specific grace period, markup
 guarantee or uptime SLA until the current authoritative billing policy, provider
 terms and reliability commitments have been verified.
 
+## Backend integration handoff (not mounted in marketing)
+
+`src/lib/server/about-cms.ts` implements the Fetch Request/Response route
+contract, with injected `verifyCmsBearer`, `AboutCmsStore`, and the existing CMS
+origin allowlist. Mount it **inside the authoritative CMS API**, not in the
+static Astro Worker, Control Plane or Chatwoot. The verifier must validate the
+existing CMS token's signature/session, expiry, revocation and CMS administrator
+role, and return the real administrator's stable ID. Never substitute a passkey,
+customer token, Control Plane cookie, shared service token or a browser-supplied
+role. The host API retains its existing CORS/preflight, body and rate limits.
+
+The handler returns the original three response envelopes plus an additive
+opaque `revision` (null only for an uninitialized editable record). It also
+provides an optional authenticated explicit publication route:
+
+- POST `/api/admin/cms/about/settings/publish` with `{ "revision": "<current draft>" }`.
+- Map this operation to the bridge's existing publishing lifecycle. A stale
+  revision returns 409; saving alone does not publish. Neither operation claims
+  to have deployed the static site.
+- The actual CMS repository must atomically commit a new immutable draft revision,
+  the draft pointer, and an attributed audit event. Publication must atomically
+  compare the current draft, update the public pointer and record the audit
+  event. A database error is not an empty record. Never return a saved receipt
+  before commit.
+- The test-only SQLite fixture demonstrates transaction and restart semantics;
+  it is **not** a new production database or a replacement identity service.
+  No production CMS repository or deployment has been located in the connected
+  GitHub installation as of this handoff.
+
+The contract rejects unknown/missing fields, invalid cardinalities, HTML angle
+brackets and prohibited control characters. Public fallback still applies to
+invalid individual fields. Administrative writes are bounded at 512 KiB and
+require the complete validated shape; the browser verifies that the returned
+saved content matches the submitted normalized content.
+
+For controlled publication builds, set the existing `PUBLIC_BRIDGE_API_URL` to
+the authoritative CMS base and enable the build-only
+`ABOUT_CMS_REQUIRE_PUBLISHED=1`. The public request has a five-second timeout;
+strict publication builds stop if the CMS cannot return a complete published
+record instead of silently replacing it with defaults. Unconfigured ordinary
+builds continue to use reviewed defaults. After a successful rebuild, verify
+the deployed HTML against the intended published revision. The default
+regression build uses seed copy, not live editorial modifications.
+
 ## Verification
 
 ```sh
@@ -42,6 +86,7 @@ npm ci
 npm run check
 npm run build
 npm test
+node --experimental-strip-types --test tests/about-cms-contract.test.mjs
 ```
 
 For optional real-browser verification, install Playwright in a disposable

@@ -176,7 +176,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** Fixed shapes and bounded plain text prevent arbitrary markup and layout changes. */
 function validText(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0 && value.length <= 1200;
+  if (typeof value !== 'string' || !value.trim() || value.length > 1200 || /[<>]/.test(value)) {
+    return false;
+  }
+  return !Array.from(value).some((character) => {
+    const code = character.charCodeAt(0);
+    return (code < 32 && ![9, 10, 13].includes(code)) || (code >= 127 && code <= 159);
+  });
 }
 
 function normalizeShape(seed: unknown, value: unknown): unknown {
@@ -223,7 +229,13 @@ export function isCompleteAboutContent(value: unknown): value is AboutContent {
   return matchesShape(DEFAULT_ABOUT_CONTENT, value);
 }
 
-export function readPublishedAboutContent(value: unknown): AboutContent {
+export function readPublishedAboutContent(value: unknown, requireComplete = false): AboutContent {
+  if (
+    requireComplete &&
+    (!isRecord(value) || value.status !== 'published' || !isCompleteAboutContent(value.content))
+  ) {
+    throw new Error('A complete published About CMS record is required.');
+  }
   return isRecord(value) && value.status === 'published'
     ? normalizeAboutContent(value.content)
     : normalizeAboutContent(null);
