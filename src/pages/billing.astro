@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import BillingBrand from '@/components/billing/BillingBrand.astro';
+import MpesaPrompt from '@/components/billing/MpesaPrompt.astro';
 import ThemeToggle from '@/components/ui/ThemeToggle.astro';
 import { Icon } from 'astro-icon/components';
 import { primaryCtaClasses } from '@/lib/cta-classes';
@@ -186,6 +187,7 @@ const plans = [
           >Resume existing Paystack checkout</a
         >
       </section>
+      <div class="mb-6"><MpesaPrompt prefix="billing" /></div>
       <form id="billing-form" class="grid grid-cols-1 items-start gap-7 lg:grid-cols-12 lg:gap-8">
         <div class="min-w-0 space-y-7 lg:col-span-7">
           <section
@@ -352,7 +354,7 @@ const plans = [
                   >
                   <span class="block text-sm font-semibold">Safaricom M-Pesa</span><span
                     class="mt-1 block text-xs text-slate-500 dark:text-slate-400"
-                    >Mobile money via Paystack</span
+                    >Approve securely on your phone</span
                   >
                 </label>
                 <label
@@ -397,8 +399,8 @@ const plans = [
                   id="billing-phone-note"
                   class="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400"
                 >
-                  Use your Kenyan mobile number: 07…, 01…, 254… or +254…. Payment authorization
-                  happens securely through Paystack.
+                  Use your Kenyan mobile number: 07…, 01…, 254… or +254…. We will guide you through
+                  secure M-Pesa authorization after you confirm.
                 </p>
               </div>
             </fieldset>
@@ -514,7 +516,7 @@ const plans = [
                 id="summary-checkout-note"
                 class="mt-3 text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400"
               >
-                You'll complete your payment on Paystack.
+                M-Pesa may prompt your phone or open secure checkout. Card payments use Paystack.
               </p>
             </div>
             <div
@@ -524,7 +526,7 @@ const plans = [
                 name="lucide:shield-check"
                 class="h-4 w-4 text-emerald-600 dark:text-emerald-400"
                 aria-hidden="true"
-              /> Secure Paystack checkout · Safaricom M-Pesa &amp; cards
+              /> Secure payments · Safaricom M-Pesa &amp; Paystack cards
             </div>
           </div>
           <p
@@ -572,12 +574,19 @@ const plans = [
   } from '@/lib/billing-checkout-intent';
   import {
     fetchBillingSubscription,
+    fetchDarajaPaymentStatus,
     fetchWorkspaceDestination,
     resolveBillingCheckout,
     fetchExistingBillingCheckout,
     BillingRecoveryRequired,
     type BillingOverview,
   } from '@/lib/billing-client';
+  import {
+    parseDarajaPayment,
+    darajaPaymentMessage,
+    pollDarajaPayment,
+    type DarajaPayment,
+  } from '@/lib/daraja-checkout';
   import { RegistrationError, registrationRequest } from '@/lib/registration-client';
   import {
     billingCheckoutPayload,
@@ -614,6 +623,74 @@ const plans = [
   let loading = false;
   let submitting = false;
   let pendingCheckout: ExistingBillingCheckout | null = null;
+  let nativePayment: DarajaPayment | null = null;
+  let nativeController: AbortController | null = null;
+  const nativeCheck = document.getElementById('billing-stk-check') as HTMLButtonElement;
+  const nativeReceipt = document.getElementById('billing-stk-receipt') as HTMLAnchorElement;
+
+  function renderNativePayment(payment: DarajaPayment, exhausted = false) {
+    nativePayment = payment;
+    const copy = darajaPaymentMessage(payment, exhausted);
+    document.getElementById('billing-stk-payment')?.classList.remove('hidden');
+    setText('billing-stk-title', copy.title);
+    setText('billing-stk-message', copy.message);
+    setText(
+      'billing-stk-reference',
+      `Reference ${payment.reference} · ${formatKes(payment.amountKesCents)}`
+    );
+    nativeReceipt.href = '/billing/return?reference=' + encodeURIComponent(payment.reference);
+    nativeCheck.classList.toggle(
+      'hidden',
+      !payment.requiresReconciliation && (!exhausted || payment.status !== 'pending')
+    );
+  }
+
+  async function monitorNativePayment(payment: DarajaPayment, verifiedToken: string) {
+    if (nativeController) return;
+    const controller = new AbortController();
+    nativeController = controller;
+    renderNativePayment(payment);
+    nativeCheck.disabled = true;
+    try {
+      const result = await pollDarajaPayment(
+        () =>
+          fetchDarajaPaymentStatus(
+            apiUrl,
+            payment,
+            { customerToken: verifiedToken },
+            fetch,
+            controller.signal
+          ),
+        (current) => {
+          if (pendingCheckout?.reference === current.reference) {
+            pendingCheckout = { ...pendingCheckout, ...current };
+            renderSummary();
+          }
+          renderNativePayment(current);
+          if (
+            !current.requiresReconciliation &&
+            (current.status === 'failed' || current.status === 'abandoned')
+          )
+            clearBillingCheckoutIntent(current.reference);
+        },
+        { signal: controller.signal }
+      );
+      if (result.payment) renderNativePayment(result.payment, result.exhausted);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      renderNativePayment(nativePayment || payment, true);
+      handleError(error);
+    } finally {
+      if (nativeController === controller) {
+        nativeController = null;
+        nativeCheck.disabled = false;
+      }
+    }
+  }
+  nativeCheck.addEventListener('click', () => {
+    if (nativePayment && token) void monitorNativePayment(nativePayment, token);
+  });
+  window.addEventListener('pagehide', () => nativeController?.abort(), { once: true });
 
   function setText(id: string, value: string) {
     const element = document.getElementById(id);
@@ -743,7 +820,9 @@ const plans = [
       'summary-checkout-note',
       pendingCheckout
         ? 'This action opens your existing receipt and does not start another payment.'
-        : "You'll complete your payment on Paystack."
+        : card
+          ? "You'll enter your card details securely on Paystack."
+          : 'M-Pesa may prompt your phone or open secure checkout.'
     );
     setText('summary-saving', formatKes(quote.savingKesCents));
     const saving = document.getElementById('summary-saving-row');
@@ -802,6 +881,10 @@ const plans = [
   async function initialize() {
     if (loading || submitting) return;
     loading = true;
+    nativeController?.abort();
+    nativeController = null;
+    nativePayment = null;
+    document.getElementById('billing-stk-payment')?.classList.add('hidden');
     token = null;
     catalog = null;
     overview = null;
@@ -936,6 +1019,8 @@ const plans = [
       checkoutBtn.disabled = !pendingCheckout && current.capabilities.canCheckout === false;
       backBtn.disabled = false;
       renderSummary();
+      if (pendingCheckout?.provider === 'daraja')
+        void monitorNativePayment(parseDarajaPayment(pendingCheckout), token);
     } catch (error) {
       handleError(error);
       reconnectBtn.classList.toggle(
@@ -1000,6 +1085,19 @@ const plans = [
         return validateBillingCheckout(response, quote);
       });
       recordBillingCheckoutReference(currentOverview.tenant.id, destination.reference);
+      if (destination.native && !existingCheckout) {
+        pendingCheckout = {
+          ...destination.native,
+          authorizationUrl: null,
+          planId: selected('planSelect') as ExistingBillingCheckout['planId'],
+          billingCycle: selected('billingCycle') as BillingCycle,
+          paymentMethod: 'mpesa',
+        };
+        renderNativePayment(destination.native);
+        document.getElementById('billing-stk-payment')?.focus();
+        void monitorNativePayment(destination.native, currentToken);
+        return;
+      }
       checkoutBtn.disabled = true;
       if (existingCheckout) setText('btn-label', 'Opening your payment receipt…');
       navigating = true;
@@ -1018,10 +1116,10 @@ const plans = [
       if (!navigating) {
         submitting = false;
         checkoutBtn.disabled =
-          !existingCheckout && currentOverview.capabilities.canCheckout === false;
+          !pendingCheckout && currentOverview.capabilities.canCheckout === false;
         fieldsets.forEach((fieldset) => {
           fieldset.disabled =
-            !!existingCheckout || currentOverview.capabilities.canCheckout === false;
+            !!pendingCheckout || currentOverview.capabilities.canCheckout === false;
         });
         renderSummary();
       }

@@ -1,5 +1,8 @@
+import { normalizeKenyanPhone } from './kenyan-phone.ts';
+export { normalizeKenyanPhone } from './kenyan-phone.ts';
 import { safeLocalRedirect, safeSsoRedirect } from './customer-session.ts';
 import { registrationCheckoutUrl } from './registration-client.ts';
+import { parseDarajaPayment, type DarajaPayment } from './daraja-checkout.ts';
 
 export type BillingCycle = 'monthly' | 'annual';
 export type BillingPlanId = 'starter' | 'growth' | 'scale';
@@ -110,14 +113,6 @@ export function formatKes(cents: number): string {
   }).format(cents / 100);
 }
 
-export function normalizeKenyanPhone(value: string): string | null {
-  if (/[^+\d ()-]/.test(value)) return null;
-  const phone = value.replace(/[ ()-]/g, '');
-  if (/^0[17]\d{8}$/.test(phone)) return '+254' + phone.slice(1);
-  if (/^\+?254[17]\d{8}$/.test(phone)) return '+' + phone.replace(/^\+/, '');
-  return null;
-}
-
 export function billingCheckoutPayload(input: {
   quote: BillingQuote;
   paymentMethod: 'card' | 'mpesa';
@@ -138,7 +133,8 @@ export function billingCheckoutPayload(input: {
   };
 }
 
-export type BillingCheckout = {
+export type BillingCheckout = Partial<Omit<DarajaPayment, 'provider'>> & {
+  provider?: 'daraja' | 'paystack';
   reference: string;
   authorizationUrl: string | null;
   amountKesCents: number;
@@ -147,6 +143,10 @@ export type BillingCheckout = {
 
 export function validateBillingCheckout(value: unknown, quote: BillingQuote): BillingCheckout {
   const data = record(value);
+  const native =
+    data.provider === 'daraja'
+      ? parseDarajaPayment(data, { purpose: 'subscription', amountKesCents: quote.amountKesCents })
+      : null;
   const url = registrationCheckoutUrl(data.authorizationUrl);
   const pendingWithoutUrl =
     data.authorizationUrl === null &&
@@ -170,12 +170,13 @@ export function validateBillingCheckout(value: unknown, quote: BillingQuote): Bi
     (data.planId !== undefined && data.planId !== quote.id) ||
     (data.billingCycle !== undefined && data.billingCycle !== quote.billingCycle) ||
     (quote.billingCycle === 'annual' && data.billingCycle !== 'annual') ||
-    (!url && !pendingWithoutUrl && !terminalWithoutUrl)
+    (!url && !native && !pendingWithoutUrl && !terminalWithoutUrl)
   )
     throw new Error(
       'The checkout response could not be verified. Check your payment status before trying again.'
     );
   return {
+    ...native,
     reference: data.reference,
     authorizationUrl: url,
     amountKesCents: quote.amountKesCents,
@@ -195,6 +196,7 @@ export type ExistingBillingCheckout = BillingCheckout & {
 export function parsePendingBillingCheckout(value: unknown): ExistingBillingCheckout | null {
   if (value === null) return null;
   const data = record(value);
+  if (data.provider === 'daraja') parseDarajaPayment(data, { purpose: 'subscription' });
   if (
     typeof data.reference !== 'string' ||
     !/^[a-zA-Z0-9_-]{8,100}$/.test(data.reference) ||
@@ -214,8 +216,15 @@ export function parsePendingBillingCheckout(value: unknown): ExistingBillingChec
   return {
     ...data,
     requiresReconciliation: data.requiresReconciliation === true,
-    reconciliationReason:
-      data.reconciliationReason === 'subscription_changed' ? 'subscription_changed' : null,
+    reconciliationReason: [
+      'subscription_changed',
+      'competing_payment',
+      'callback_missing',
+      'callback_unapplied',
+      'initialization_unconfirmed',
+    ].includes(String(data.reconciliationReason))
+      ? String(data.reconciliationReason)
+      : null,
   } as unknown as ExistingBillingCheckout;
 }
 
@@ -262,12 +271,19 @@ export function subscriptionSettlement(
     entitlementsSynced,
     workspaceReady: !!launchUrl,
     launchUrl,
-    failed: tx.status === 'failed' || tx.status === 'abandoned',
+    failed: !requiresReconciliation && (tx.status === 'failed' || tx.status === 'abandoned'),
     reference: expectedReference,
     amountKesCents: tx.amountKesCents,
     requiresReconciliation,
-    reconciliationReason:
-      tx.reconciliationReason === 'subscription_changed' ? 'subscription_changed' : null,
+    reconciliationReason: [
+      'subscription_changed',
+      'competing_payment',
+      'callback_missing',
+      'callback_unapplied',
+      'initialization_unconfirmed',
+    ].includes(String(tx.reconciliationReason))
+      ? String(tx.reconciliationReason)
+      : null,
   };
 }
 

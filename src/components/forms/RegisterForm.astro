@@ -1,4 +1,5 @@
 ---
+import MpesaPrompt from '@/components/billing/MpesaPrompt.astro';
 /**
  * RegisterForm - Guided Two-Step Registration Wizard for MarkChat SaaS
  *
@@ -275,11 +276,15 @@ const controlPlaneUrl =
           maxlength="50"
           name="phone"
           autocomplete="tel"
-          aria-describedby="registerPhone-error"
+          aria-describedby="registerPhone-note registerPhone-error"
           aria-invalid="false"
           class="w-full h-11 px-4 rounded-xl border border-border bg-background text-text placeholder:text-text-muted/60 focus:outline-none focus-visible:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 focus-visible:ring-2 focus-visible:ring-primary transition-colors text-sm shadow-xs"
           placeholder="+254 712 345 678"
         />
+        <p id="registerPhone-note" class="mt-1.5 text-xs leading-relaxed text-text-muted">
+          If a payment is required, continuing checkout may send an M-Pesa prompt to this number.
+          Leave it blank to use secure hosted checkout.
+        </p>
         <p
           id="registerPhone-error"
           class="mt-1 text-xs text-error hidden"
@@ -617,6 +622,14 @@ const controlPlaneUrl =
       >Retry payment</button
     >
 
+    <MpesaPrompt prefix="registration" />
+    <button
+      id="registration-next-payment"
+      type="button"
+      class="hidden cursor-pointer rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:opacity-50 dark:bg-blue-500 dark:hover:bg-blue-600 dark:focus-visible:ring-offset-slate-900"
+      >Continue to subscription payment</button
+    >
+
     <!-- Status Messages Container -->
     <div id="register-form-status" class="hidden" role="alert" aria-live="polite">
       <!-- Success State -->
@@ -690,7 +703,18 @@ const controlPlaneUrl =
     type RegistrationResume,
     type RegistrationPaymentPurpose,
   } from '@/lib/registration-client';
-  import { prepareRegistrationPayment } from '@/lib/registration-payment';
+  import {
+    getRegistrationPaymentProgress,
+    prepareRegistrationPayment,
+  } from '@/lib/registration-payment';
+  import { fetchDarajaPaymentStatus } from '@/lib/billing-client';
+  import {
+    parseDarajaPayment,
+    darajaPaymentMessage,
+    pollDarajaPayment,
+    type DarajaPayment,
+  } from '@/lib/daraja-checkout';
+  import { formatKes } from '@/lib/billing-state';
 
   const form = document.getElementById('register-form') as HTMLFormElement;
   const step1Container = document.getElementById('step-1-container');
@@ -747,6 +771,14 @@ const controlPlaneUrl =
   let submitting = false;
   let otpAction: 'send' | 'verify' | null = null;
   let wasVerified = false;
+  let nativeController: AbortController | null = null;
+  let nativePayment: DarajaPayment | null = null;
+  const nativeCheck = document.getElementById('registration-stk-check') as HTMLButtonElement;
+  const nativeReceipt = document.getElementById('registration-stk-receipt') as HTMLAnchorElement;
+  const nextPaymentButton = document.getElementById(
+    'registration-next-payment'
+  ) as HTMLButtonElement;
+  let nextPaymentPurpose: RegistrationPaymentPurpose | null = null;
 
   // Track touched fields to strictly prevent premature errors on initial load
   const touchedFields = new Set<string>();
@@ -1434,7 +1466,8 @@ const controlPlaneUrl =
   async function beginPayment(
     registration: RegistrationResume,
     purpose: RegistrationPaymentPurpose,
-    allowRetry = false
+    allowRetry = false,
+    credentials?: RegistrationCredentials
   ) {
     if (!registration.sessionToken) {
       throw new RegistrationError(
@@ -1456,17 +1489,28 @@ const controlPlaneUrl =
           : 'Preparing your subscription checkout...';
     const progress = await prepareRegistrationPayment(apiUrl, registration, purpose, {
       allowRetry,
+      // The helper validates a new payment's number after checking for an existing attempt.
+      phone:
+        (document.getElementById('registerPhone') as HTMLInputElement).value.trim() || undefined,
     });
-    if (progress.kind === 'checkout') {
+    if ('payment' in progress && progress.payment?.provider === 'daraja')
+      renderNativePayment(parseDarajaPayment(progress.payment));
+    if (progress.kind === 'stk') {
+      await monitorNativePayment(registration, progress.payment, credentials);
+      return;
+    }
+    if (progress.kind === 'checkout' && progress.checkout.authorizationUrl) {
       window.location.assign(progress.checkout.authorizationUrl);
       return;
     }
     if (progress.kind === 'retry' || progress.kind === 'connection_retry') {
-      showFormError(
-        progress.kind === 'retry'
-          ? 'The provider confirmed that the earlier payment failed or was abandoned. You can retry that payment to continue setup.'
-          : 'No new payment attempt was recorded. Retry the connection to continue your saved workspace setup.'
-      );
+      if (progress.kind === 'retry' && progress.payment.provider === 'daraja') setSubmitting(false);
+      else
+        showFormError(
+          progress.kind === 'retry'
+            ? 'The provider confirmed that the earlier payment failed or was abandoned. You can retry that payment to continue setup.'
+            : 'No new payment attempt was recorded. Retry the connection to continue your saved workspace setup.'
+        );
       retryPaymentButton.textContent =
         progress.kind === 'retry' ? 'Retry payment' : 'Retry connection';
       retryPaymentButton.classList.remove('hidden');
@@ -1479,10 +1523,101 @@ const controlPlaneUrl =
     );
   }
 
-  async function continueRegistration(
+  function renderNativePayment(payment: DarajaPayment, exhausted = false) {
+    nativePayment = payment;
+    const copy = darajaPaymentMessage(payment, exhausted);
+    const panel = document.getElementById('registration-stk-payment');
+    panel?.classList.remove('hidden');
+    const title = document.getElementById('registration-stk-title');
+    const message = document.getElementById('registration-stk-message');
+    const reference = document.getElementById('registration-stk-reference');
+    if (title) title.textContent = copy.title;
+    if (message) message.textContent = copy.message;
+    if (reference)
+      reference.textContent = `Reference ${payment.reference} · ${formatKes(payment.amountKesCents)}`;
+    nativeReceipt.href = '/billing/return?reference=' + encodeURIComponent(payment.reference);
+    nativeCheck.classList.toggle(
+      'hidden',
+      !payment.requiresReconciliation && (!exhausted || payment.status !== 'pending')
+    );
+    document.getElementById('registration-payment-return')?.classList.remove('hidden');
+  }
+
+  async function monitorNativePayment(
     registration: RegistrationResume,
+    payment: DarajaPayment,
     credentials?: RegistrationCredentials
   ) {
+    if (nativeController) return;
+    const controller = new AbortController();
+    nativeController = controller;
+    let continuing = false;
+    setSubmitting(true);
+    formError?.classList.add('hidden');
+    renderNativePayment(payment);
+    document.getElementById('registration-stk-payment')?.focus();
+    if (loadingStatus) loadingStatus.textContent = 'Checking your M-Pesa payment...';
+    try {
+      const result = await pollDarajaPayment(
+        () =>
+          fetchDarajaPaymentStatus(
+            apiUrl,
+            payment,
+            {
+              registrationId: registration.registrationId,
+              verificationToken: registration.verificationToken || '',
+            },
+            fetch,
+            controller.signal
+          ),
+        (current) => renderNativePayment(current),
+        { signal: controller.signal }
+      );
+      if (result.payment) {
+        renderNativePayment(result.payment, result.exhausted);
+        if (result.payment.status === 'success' && !result.payment.requiresReconciliation) {
+          nativeController = null;
+          continuing = true;
+          await continueRegistration(registration, credentials, result.payment.purpose);
+        }
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      renderNativePayment(nativePayment || payment, true);
+      showFormError(
+        error instanceof Error
+          ? error.message
+          : 'Payment confirmation could not be checked. Do not pay again.'
+      );
+    } finally {
+      if (nativeController === controller) nativeController = null;
+      if (!continuing && !controller.signal.aborted) {
+        setSubmitting(false);
+        if (nativePayment?.retryAllowed) {
+          retryPaymentButton.textContent = 'Retry payment';
+          retryPaymentButton.classList.remove('hidden');
+        }
+      }
+    }
+  }
+
+  nativeCheck.addEventListener('click', () => {
+    const registration = currentRegistration || readRegistrationResume();
+    if (!submitting && registration && nativePayment)
+      void monitorNativePayment(registration, nativePayment);
+  });
+  window.addEventListener('pagehide', () => nativeController?.abort(), { once: true });
+
+  async function continueRegistration(
+    registration: RegistrationResume,
+    credentials?: RegistrationCredentials,
+    completedPurpose?: RegistrationPaymentPurpose
+  ) {
+    if (nativePayment?.requiresReconciliation && nativePayment.status !== 'pending') {
+      renderNativePayment(nativePayment);
+      setSubmitting(false);
+      return;
+    }
     const maxAttempts = 30;
     const deadline = Date.now() + 65000;
     for (let attempt = 0; attempt < maxAttempts && Date.now() < deadline; attempt++) {
@@ -1515,7 +1650,11 @@ const controlPlaneUrl =
       } else {
         const purpose = registrationPaymentRequired(statusData.paymentRequirements);
         if (purpose) {
-          await beginPayment(registration, purpose);
+          if (completedPurpose && purpose !== completedPurpose) {
+            showNextPayment(purpose);
+            return;
+          }
+          await beginPayment(registration, purpose, false, credentials);
           return;
         }
       }
@@ -1525,6 +1664,42 @@ const controlPlaneUrl =
       'Workspace setup is still processing. Use “Continue workspace setup” to check again; do not register or pay twice.'
     );
   }
+
+  function showNextPayment(purpose: RegistrationPaymentPurpose) {
+    nextPaymentPurpose = purpose;
+    setSubmitting(false);
+    nextPaymentButton.textContent =
+      purpose === 'subscription'
+        ? 'Continue to subscription payment'
+        : 'Continue to account confirmation payment';
+    nextPaymentButton.classList.remove('hidden');
+    nextPaymentButton.focus();
+  }
+
+  nextPaymentButton.addEventListener('click', async () => {
+    const registration = currentRegistration || readRegistrationResume();
+    if (submitting || !registration || !nextPaymentPurpose) return;
+    setSubmitting(true);
+    nextPaymentButton.classList.add('hidden');
+    try {
+      const status = await registrationRequest(
+        apiUrl,
+        `/api/v1/registration/${encodeURIComponent(registration.registrationId)}`
+      );
+      if (status.status === 'failed')
+        throw new RegistrationError('Workspace setup needs support. Do not make another payment.');
+      const required = registrationPaymentRequired(status.paymentRequirements);
+      if (status.status === 'completed' || !required) await continueRegistration(registration);
+      else if (required !== nextPaymentPurpose) showNextPayment(required);
+      else await beginPayment(registration, required);
+    } catch (error) {
+      showFormError(
+        error instanceof Error
+          ? error.message
+          : 'The next payment could not be prepared. Check your saved setup before trying again.'
+      );
+    }
+  });
 
   async function completeRegistration(
     registration: RegistrationResume,
@@ -1606,6 +1781,41 @@ const controlPlaneUrl =
       );
     }
   });
+
+  if (
+    currentRegistration &&
+    pendingRegistration?.registrationId === currentRegistration.registrationId
+  ) {
+    const savedRegistration = currentRegistration;
+    setSubmitting(true);
+    void getRegistrationPaymentProgress(apiUrl, savedRegistration, pendingRegistration.purpose)
+      .then(async (progress) => {
+        if ('payment' in progress && progress.payment?.provider === 'daraja')
+          renderNativePayment(parseDarajaPayment(progress.payment));
+        if (progress.kind === 'stk')
+          await monitorNativePayment(savedRegistration, progress.payment);
+        else if (
+          'payment' in progress &&
+          progress.payment?.status === 'success' &&
+          !progress.payment.requiresReconciliation
+        )
+          await continueRegistration(savedRegistration, undefined, progress.payment.purpose);
+        else {
+          setSubmitting(false);
+          if (progress.kind === 'retry') {
+            retryPaymentButton.textContent = 'Retry payment';
+            retryPaymentButton.classList.remove('hidden');
+          }
+        }
+      })
+      .catch((error) =>
+        showFormError(
+          error instanceof Error
+            ? error.message
+            : 'Your saved payment could not be checked. Do not pay again.'
+        )
+      );
+  }
 
   function showFormError(message: string) {
     formStatus?.classList.remove('hidden');

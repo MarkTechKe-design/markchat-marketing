@@ -1,0 +1,51 @@
+---
+import { Icon } from 'astro-icon/components';
+interface Props {
+  prefix: string;
+}
+const { prefix } = Astro.props;
+---
+
+<section
+  id={`${prefix}-stk-payment`}
+  role="status"
+  aria-live="polite"
+  aria-atomic="true"
+  aria-labelledby={`${prefix}-stk-title`}
+  tabindex="-1"
+  class="hidden rounded-2xl border border-blue-200 bg-blue-50 p-5 text-sm text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-blue-900 dark:bg-blue-950/30 dark:text-slate-200"
+>
+  <div class="flex items-start gap-3">
+    <Icon
+      name="lucide:smartphone"
+      class="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400"
+      aria-hidden="true"
+    />
+    <div class="min-w-0 flex-1">
+      <h2 id={`${prefix}-stk-title`} class="font-semibold text-slate-900 dark:text-white">
+        Check your phone for M-Pesa
+      </h2>
+      <p id={`${prefix}-stk-message`} class="mt-2 leading-relaxed">
+        Keep this page open while we confirm your payment.
+      </p>
+      <p
+        id={`${prefix}-stk-reference`}
+        class="mt-3 break-words text-xs text-slate-600 dark:text-slate-400"
+      >
+      </p>
+      <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <button
+          id={`${prefix}-stk-check`}
+          type="button"
+          class="hidden cursor-pointer rounded font-semibold text-blue-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50 dark:text-blue-300"
+          >Check this payment again</button
+        >
+        <a
+          id={`${prefix}-stk-receipt`}
+          class="rounded font-semibold text-blue-700 underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-blue-300"
+          >View saved payment receipt</a
+        >
+      </div>
+    </div>
+  </div>
+</section>
