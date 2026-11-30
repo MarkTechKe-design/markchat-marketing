@@ -1,0 +1,46 @@
+---
+import { Icon } from 'astro-icon/components';
+
+interface Props {
+  id: string;
+  content: {
+    eyebrow: string;
+    title: string;
+    description?: string;
+    items: { title: string; detail: string }[];
+  };
+  icons: string[];
+  tone?: 'default' | 'promise';
+}
+const { id, content, icons, tone = 'default' } = Astro.props;
+---
+
+<section class:list={['about-section', tone === 'promise' && 'about-promise']} aria-labelledby={id}>
+  <div class="about-wrap">
+    <header class="about-section-heading" data-about-reveal>
+      <p class="about-eyebrow">{content.eyebrow}</p>
+      <h2 id={id}>{content.title}</h2>
+      {content.description && <p>{content.description}</p>}
+    </header>
+    <div class="about-card-grid">
+      {
+        content.items.map((item, index) => (
+          <div data-about-reveal style={`--about-order: ${index}`}>
+            <article class="about-card">
+              <div class="about-card-top">
+                <span class="about-icon">
+                  <Icon name={icons[index]} class="size-6" aria-hidden="true" />
+                </span>
+                <span class="about-index" aria-hidden="true">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+              </div>
+              <h3>{item.title}</h3>
+              <p>{item.detail}</p>
+            </article>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+</section>

@@ -7,6 +7,12 @@
 
 import type { HeroMediaPage, HeroMediaSettings } from './types';
 import { normalizeHeroMedia } from './hero-media.ts';
+import {
+  isCompleteAboutContent,
+  normalizeAboutContent,
+  readPublishedAboutContent,
+  type AboutContent,
+} from './about-content.ts';
 
 export type CmsLifecycleStatus = 'published' | 'draft' | 'paused' | 'archived';
 
@@ -4469,4 +4475,53 @@ export async function deleteCmsItem(
   }
 
   return true;
+}
+
+/** About is SSG: only published bridge content enters a public build. */
+export async function fetchAboutContent(): Promise<AboutContent> {
+  try {
+    const res = await apiFetch(`${BRIDGE_API_URL}/api/public/about/settings`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (res.ok) return readPublishedAboutContent(await res.json());
+  } catch {
+    // Public pages remain readable when the bridge is unavailable.
+  }
+  return normalizeAboutContent(null);
+}
+
+/** Admin requests must never silently fall back to a browser-only save. */
+export async function adminFetchAboutContent(): Promise<AboutContent> {
+  if (!getAdminToken()) throw new Error('A CMS administrator session is required.');
+  const res = await apiFetch(`${BRIDGE_API_URL}/api/admin/cms/about/settings`, {
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${getAdminToken()}`,
+    },
+  });
+  if (!res.ok) throw new Error('About CMS bridge is unavailable or access was denied.');
+  const result = (await res.json()) as { content?: unknown };
+  if (!isCompleteAboutContent(result.content)) {
+    throw new Error('The About CMS record is missing or invalid.');
+  }
+  return normalizeAboutContent(result.content);
+}
+
+export async function updateAboutContent(content: AboutContent): Promise<AboutContent> {
+  if (!getAdminToken()) throw new Error('A CMS administrator session is required.');
+  if (!isCompleteAboutContent(content)) throw new Error('Invalid About content.');
+  const res = await apiFetch(`${BRIDGE_API_URL}/api/admin/cms/about/settings`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${getAdminToken()}`,
+    },
+    body: JSON.stringify({ content }),
+  });
+  if (!res.ok) throw new Error('The About CMS did not acknowledge the save.');
+  const result = (await res.json()) as { content?: unknown; saved?: boolean };
+  if (result.saved !== true || !isCompleteAboutContent(result.content)) {
+    throw new Error('The About CMS did not return a confirmed, valid saved record.');
+  }
+  return normalizeAboutContent(result.content);
 }

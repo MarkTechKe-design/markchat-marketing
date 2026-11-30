@@ -1,0 +1,21 @@
+---
+import { Icon } from 'astro-icon/components';
+
+interface Props {
+  primaryLabel: string;
+  secondaryLabel: string;
+  inverse?: boolean;
+}
+const { primaryLabel, secondaryLabel, inverse = false } = Astro.props;
+---
+
+<div class:list={['about-actions', inverse && 'about-actions-inverse']}>
+  <a href="/register" class="about-action about-action-primary">
+    <span>{primaryLabel}</span>
+    <Icon name="lucide:arrow-right" class="about-arrow size-4" aria-hidden="true" />
+  </a>
+  <a href="/pricing" class="about-action about-action-secondary">
+    <span>{secondaryLabel}</span>
+    <Icon name="lucide:arrow-right" class="about-arrow size-4" aria-hidden="true" />
+  </a>
+</div>

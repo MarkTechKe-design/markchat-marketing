@@ -37,6 +37,11 @@ export const dashboardNavigation: DashboardNavSection[] = [
         icon: 'home',
       },
       {
+        label: 'About Editor',
+        href: '/dashboard/about',
+        icon: 'info',
+      },
+      {
         label: 'Pricing & Plans',
         href: '/dashboard/pricing',
         icon: 'credit-card',

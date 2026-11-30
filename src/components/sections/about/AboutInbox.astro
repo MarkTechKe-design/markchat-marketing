@@ -1,0 +1,84 @@
+---
+import { Icon } from 'astro-icon/components';
+import type { AboutContent } from '@/lib/about-content';
+
+interface Props {
+  content: AboutContent['diagram'];
+}
+const { content } = Astro.props;
+const icons = [
+  'simple-icons:whatsapp',
+  'simple-icons:instagram',
+  'simple-icons:messenger',
+  'simple-icons:tiktok',
+  'simple-icons:telegram',
+  'lucide:message-circle',
+];
+---
+
+<figure class="about-inbox" data-about-inbox>
+  <div class="about-inbox-header">
+    <div class="flex items-center gap-2">
+      <Icon name="lucide:inbox" class="size-5 text-primary" aria-hidden="true" />
+      <strong>{content.title}</strong>
+    </div>
+    <span class="about-chip">{content.status}</span>
+  </div>
+  <div class="about-inbox-flow">
+    <ul class="about-channels" role="list">
+      {
+        content.channels.map((channel, index) => (
+          <li class="about-channel">
+            <span class="about-channel-icon">
+              <Icon name={icons[index]} class="size-4" aria-hidden="true" />
+            </span>
+            <span class="min-w-0">
+              <strong>{channel.title}</strong>
+              <small>{channel.detail}</small>
+            </span>
+          </li>
+        ))
+      }
+    </ul>
+    <div class="about-flow-connector" aria-hidden="true">
+      <svg viewBox="0 0 48 260" preserveAspectRatio="none" fill="none">
+        <path d="M0 22 H14 Q24 22 24 34 V130 H48" />
+        <path d="M0 65 H14 Q24 65 24 77 V130" />
+        <path d="M0 108 H14 Q24 108 24 120 V130" />
+        <path d="M0 152 H14 Q24 152 24 140 V130" />
+        <path d="M0 195 H14 Q24 195 24 183 V130" />
+        <path d="M0 238 H14 Q24 238 24 226 V130" />
+        <circle cx="24" cy="130" r="3" fill="currentColor" />
+      </svg>
+      <Icon name="lucide:arrow-down" class="about-flow-mobile size-5" />
+    </div>
+    <div class="about-inbox-pane">
+      <div class="about-inbox-label">
+        <Icon name="lucide:messages-square" class="size-4" aria-hidden="true" />
+        <strong>{content.inboxLabel}</strong>
+      </div>
+      <div class="about-conversation">
+        <strong>{content.customer}</strong>
+        <span class="about-chip">{content.assignment}</span>
+        <p class="about-message">{content.message}</p>
+        <p class="about-message about-message-out">{content.reply}</p>
+      </div>
+      <div class="about-inbox-meta">
+        <Icon name="lucide:sparkles" class="size-4 text-primary" aria-hidden="true" />
+        <div>
+          <strong>{content.aiLabel}</strong>
+          <small>{content.aiTag}</small>
+        </div>
+      </div>
+      <div class="about-inbox-meta">
+        <Icon name="lucide:receipt-text" class="size-4 text-success" aria-hidden="true" />
+        <div>
+          <strong>{content.paymentLabel}</strong>
+          <small>{content.paymentDetail}</small>
+          <small>{content.settlement}</small>
+        </div>
+      </div>
+    </div>
+  </div>
+  <figcaption>{content.caption}</figcaption>
+</figure>

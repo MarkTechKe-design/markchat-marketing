@@ -1,0 +1,109 @@
+---
+import DashboardLayout from '@/layouts/DashboardLayout.astro';
+import { DEFAULT_ABOUT_CONTENT, aboutFields } from '@/lib/about-content';
+
+const sections = Object.entries(DEFAULT_ABOUT_CONTENT);
+---
+
+<DashboardLayout
+  title="About Page Editor"
+  description="Manage the published About page content."
+  breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'About Editor' }]}
+>
+  <div class="space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-bold text-text">About Page Editor</h1>
+        <p class="mt-2 text-sm text-text-muted">
+          Edit every About section. A confirmed bridge save is not a public deployment.
+        </p>
+      </div>
+      <a href="/about" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
+        View About page
+      </a>
+    </div>
+    <p id="about-editor-status" role="status" class="text-sm text-text-muted">
+      Connecting to the authenticated CMS bridge…
+    </p>
+    <form id="about-editor-form" class="space-y-4">
+      <fieldset id="about-editor-fields" disabled class="space-y-4">
+        {
+          sections.map(([section, value]) => (
+            <details class="rounded-xl border border-border bg-surface p-4" open={section === 'hero'}>
+              <summary class="cursor-pointer font-semibold capitalize text-text">{section}</summary>
+              <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                {aboutFields(value, section).map((field) => (
+                  <label class="block min-w-0 text-sm text-text">
+                    <span class="block mb-1 font-medium">{field.path}</span>
+                    <textarea
+                      name={field.path}
+                      required
+                      maxlength="1200"
+                      rows={field.value.length > 100 ? 4 : 2}
+                      class="w-full rounded-md border border-border bg-background p-2 text-text"
+                    >{field.value}</textarea>
+                  </label>
+                ))}
+              </div>
+            </details>
+          ))
+        }
+        <button class="btn btn-primary" type="submit">Save About content to CMS</button>
+      </fieldset>
+    </form>
+  </div>
+</DashboardLayout>
+
+<script>
+  import { aboutFields, aboutFromFields } from '@/lib/about-content';
+  import { adminFetchAboutContent, updateAboutContent } from '@/lib/cms-api';
+
+  function initializeAboutEditor() {
+    const form = document.querySelector<HTMLFormElement>('#about-editor-form');
+    const fields = document.querySelector<HTMLFieldSetElement>('#about-editor-fields');
+    const status = document.querySelector<HTMLElement>('#about-editor-status');
+    if (!form || !fields || !status || form.dataset.initialized) return;
+    form.dataset.initialized = 'true';
+
+    const populate = (content: unknown) => {
+      for (const field of aboutFields(content)) {
+        const control = form.elements.namedItem(field.path);
+        if (control instanceof HTMLTextAreaElement) control.value = field.value;
+      }
+    };
+
+    void adminFetchAboutContent()
+      .then((content) => {
+        populate(content);
+        fields.disabled = false;
+        status.textContent = 'CMS content loaded. Changes require a confirmed save and site rebuild.';
+      })
+      .catch(() => {
+        status.textContent =
+          'The About CMS bridge is unavailable or access was denied. Seed copy is shown read-only.';
+      });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (fields.disabled) return;
+      const values = new Map<string, string>();
+      for (const [key, value] of new FormData(form)) {
+        if (typeof value === 'string') values.set(key, value);
+      }
+      fields.disabled = true;
+      status.textContent = 'Saving to the authenticated CMS…';
+      try {
+        const saved = await updateAboutContent(aboutFromFields(values));
+        populate(saved);
+        status.textContent = 'CMS save confirmed. Publish in the bridge and rebuild the public site.';
+      } catch {
+        status.textContent = 'Save not confirmed. Your edits remain in the form; retry after checking access.';
+      } finally {
+        fields.disabled = false;
+      }
+    });
+  }
+
+  initializeAboutEditor();
+  document.addEventListener('astro:page-load', initializeAboutEditor);
+</script>
