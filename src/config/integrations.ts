@@ -3,9 +3,8 @@
  *
  * 6 Official Kenyan Integrations:
  * 1. Safaricom M-Pesa Daraja C2B & STK
- * 2. Africa's Talking Bulk SMS & BYOC
+ * 2. Bring Your Own SMS Provider
  * 3. Official WhatsApp Cloud API
- * 4. Pochi la Biashara & Personal Till Sync
  * 5. Markcopilot AI Assistant
  * 6. Instagram DMs & Facebook Messenger
  */
@@ -101,62 +100,43 @@ Safaricom M-Pesa powers the vast majority of commerce across Kenya. MarkChat’s
   },
   {
     slug: 'africas-talking-bulk-sms',
-    name: 'Africa’s Talking Bulk SMS & BYOC',
-    category: 'Carrier Messaging',
-    badge: 'Prepaid & BYOC',
+    name: 'Bring Your Own SMS Provider',
+    category: 'Provider Messaging',
+    badge: 'SMS in Core',
     icon: 'lucide:message-square',
     popular: true,
     shortDescription:
-      'High-delivery Kenyan SMS gateway with 50 free trial credits, M-Pesa bundle top-ups, or Bring Your Own Carrier (BYOC) zero markup.',
+      'Connect your own SMS provider account in MarkChat Core and pay that provider directly.',
     metaDescription:
-      'Send high-speed Bulk SMS in Kenya via Africa’s Talking. Use prepaid M-Pesa bundles or plug in your own Sender ID with zero markup.',
-    overview: `
-Bulk SMS remains Kenya’s most reliable communication channel with over 98% open rates within 3 minutes of delivery. MarkChat integrates seamlessly with Africa’s Talking and local telco routing, giving Kenyan businesses two powerful choices: use our prepaid instant bundles or connect your own carrier credentials (BYOC) with zero platform markup.
-    `,
+      'Set up an SMS inbox in MarkChat Core with a supported provider account, credentials, and approved sender.',
+    overview:
+      'Choose an SMS provider offered in your MarkChat Core workspace. Your approved sender and messaging charges are handled by your provider.',
     howItWorks: [
-      'New accounts receive 50 free trial SMS credits immediately upon registration.',
-      'Purchase prepaid SMS bundles anytime via automated in-app M-Pesa STK push top-up.',
-      'Optionally connect your own Africa’s Talking API Key, Username, and custom registered Alphanumeric Sender ID (BYOC).',
-      'Schedule broadcasts, send delivery dispatch alerts, and trigger automated appointment reminders with dynamic customer tags.',
+      'Get an account and approved sender from a supported provider.',
+      'Add an SMS inbox in MarkChat Core using the credentials requested for your provider.',
+      'Send a test message and check delivery in your provider account.',
     ],
     setupSteps: [
       {
         step: 1,
-        title: 'Choose Billing Mode',
-        description:
-          'Select between Managed Prepaid Bundles (topped up via M-Pesa) or Bring Your Own Carrier (BYOC).',
+        title: 'Choose Your Provider',
+        description: 'Select an SMS provider offered in your workspace.',
       },
       {
         step: 2,
-        title: 'Configure Sender ID',
-        description:
-          'Input your registered Safaricom/Airtel Alphanumeric Sender ID or use MarkChat’s shared high-speed route.',
+        title: 'Add Your Credentials',
+        description: 'Enter the requested credentials and your approved sender.',
       },
       {
         step: 3,
-        title: 'Send First Campaign',
-        description:
-          'Upload a CSV of customer contacts or select contacts directly from your MarkChat inbox to launch targeted broadcasts.',
+        title: 'Test the Inbox',
+        description: 'Verify a test message and try a reply if your route supports inbound SMS.',
       },
     ],
     benefits: [
       {
-        title: 'Superior Delivery Rate',
-        description:
-          'Optimized local telco routing ensures transactional alerts land within seconds, even on congested network days.',
-        stat: '99.4% Delivery',
-      },
-      {
-        title: 'Zero BYOC Platform Markup',
-        description:
-          'High-volume enterprises pay zero markup on carrier rates when using their own Africa’s Talking account.',
-        stat: 'KES 0 Markup',
-      },
-      {
-        title: '50 Free Trial Credits',
-        description:
-          'Test SMS broadcasts to your own Kenyan mobile numbers immediately without entering a credit card.',
-        stat: '50 Free Credits',
+        title: 'Direct Provider Billing',
+        description: 'Pay your SMS provider directly for messaging.',
       },
     ],
   },
@@ -218,67 +198,6 @@ Managing business customer communications on physical phones using WhatsApp Busi
         description:
           'Present customers with tap-to-select catalog items, location pickers, and quick-reply action buttons.',
         stat: '4x Higher CTR',
-      },
-    ],
-  },
-  {
-    slug: 'pochi-till-sync',
-    name: 'Pochi la Biashara & Personal Till Sync',
-    category: 'Mobile Money Sync',
-    badge: 'SME Favourite',
-    icon: 'lucide:refresh-cw',
-    popular: false,
-    shortDescription:
-      'Real-time Android SMS forwarder sync for personal M-Pesa lines and Pochi la Biashara accounts without formal API access.',
-    metaDescription:
-      'Sync Safaricom Pochi la Biashara and personal Till lines in real time using MarkChat Android forwarder. Auto-match payments in chat.',
-    overview: `
-Hundreds of thousands of Kenyan micro-merchants and Instagram sellers trade using Safaricom Pochi la Biashara or personal lines because acquiring a formal Daraja Paybill takes time and legal paperwork. MarkChat bridges this gap with our lightweight Android SMS sync forwarder, parsing incoming Safaricom payment alerts in real time.
-    `,
-    howItWorks: [
-      'Install the lightweight MarkChat Sync forwarder APK on the Android smartphone housing your Pochi or Till SIM card.',
-      'Grant SMS reading permission and pair the app with your MarkChat workspace using an encrypted QR code.',
-      'When Safaricom sends a payment confirmation SMS, the forwarder extracts the TransID, payer name, phone, and amount in under 500ms.',
-      'MarkChat automatically matches the transaction to the open customer conversation and sends an automated receipt.',
-    ],
-    setupSteps: [
-      {
-        step: 1,
-        title: 'Install MarkChat Sync APK',
-        description:
-          'Download our battery-optimized Android forwarder APK from your MarkChat workspace dashboard.',
-      },
-      {
-        step: 2,
-        title: 'Scan Workspace QR Code',
-        description:
-          'Open the app and scan the pairing QR code from your dashboard settings to establish a secure WebSocket channel.',
-      },
-      {
-        step: 3,
-        title: 'Run Verification Test',
-        description:
-          'Send a KES 10 test payment to your Pochi line to verify instantaneous timeline reconciliation.',
-      },
-    ],
-    benefits: [
-      {
-        title: 'No Formal Business Registration Needed',
-        description:
-          'Start automating payment reconciliation today even before registering a formal limited company or Paybill.',
-        stat: 'Zero Paperwork',
-      },
-      {
-        title: 'Battery-Optimized Background Sync',
-        description:
-          'Designed to consume less than 2% battery daily with automatic background heartbeat reconnection.',
-        stat: '< 2% Battery',
-      },
-      {
-        title: 'Multi-SIM Support',
-        description:
-          'Support dual-SIM Android devices to monitor both personal and Pochi lines simultaneously.',
-        stat: 'Dual SIM Ready',
       },
     ],
   },

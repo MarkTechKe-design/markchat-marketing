@@ -1,6 +1,6 @@
 ---
 title: "Channel & Message Delivery Troubleshooting"
-description: "Diagnosing Meta token expirations, WhatsApp delivery failures, Telegram bot disconnections, and Africa's Talking SMS delivery reports."
+description: "Diagnosing Meta token expirations, WhatsApp delivery failures, Telegram bot disconnections, and SMS delivery reports from your provider."
 order: 23
 category: "Troubleshooting"
 section: "Diagnostics & Support"
@@ -52,19 +52,11 @@ This diagnostic guide helps administrators quickly identify and resolve message 
 
 ---
 
-## 3. Africa's Talking Bulk SMS Issues
+## 3. SMS Provider Issues
 
-### Issue 1: Outbound SMS status shows "UserInBlackList"
-- **Root Cause:** The recipient's Safaricom line has opted out of promotional SMS shortcodes via the national `*456*9*5#` dial menu.
-- **Resolution:**
-  - The customer must dial `*456*9*5#` on their mobile handset and unblock promotional messages, or reach out to your business over WhatsApp or Live Chat.
-
-### Issue 2: Delivery status stuck in "Sent" without moving to "Delivered"
-- **Root Cause:** The recipient handset is switched off, out of network coverage, or roaming outside East Africa.
-- **Resolution:**
-  - Safaricom and Airtel retry delivery for up to **72 hours** before marking the message as `Failed` or `Expired`.
-
----
+- If a message is rejected, check your provider credentials, approved sender, destination format, and opt-out status.
+- If a sent message is still pending, check the delivery report in your provider account and follow the provider’s retry guidance.
+- If replies are missing, confirm the configured number supports incoming SMS and that your provider points to the correct inbound callback.
 
 ## 4. Telegram Bot Issues
 
@@ -88,7 +80,7 @@ This diagnostic guide helps administrators quickly identify and resolve message 
 |---|---|---|
 | **WhatsApp Cloud** | Meta Graph API Explorer | `GET /v18.0/{phone_number_id}` returns `status: "VERIFIED"`. |
 | **Facebook / IG** | Meta Business Settings > Linked Accounts | Facebook Page shows active connected Instagram account. |
-| **Bulk SMS** | Africa's Talking Dashboard > SMS Logs | HTTP response code `101: Message Sent`. |
+| **SMS** | Your SMS provider’s message logs | Provider acceptance and final delivery status. |
 | **Telegram** | Telegram Bot API `getWebhookInfo` | `url` points to `https://app.markchat.co.ke/webhooks/telegram/...`. |
 
 ---
@@ -96,5 +88,5 @@ This diagnostic guide helps administrators quickly identify and resolve message 
 ## Related Documentation
 
 - [Official WhatsApp Business Cloud API](/docs/whatsapp-cloud)
-- [Bulk SMS Gateway & BYOC Configuration](/docs/sms-gateway)
+- [Connect Your SMS Provider to MarkChat Core](/docs/sms-gateway)
 - [Instagram Direct Messages Integration](/docs/instagram-dm)

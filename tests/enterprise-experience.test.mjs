@@ -51,8 +51,9 @@ test('Virex enterprise interactive components and disclosure exist', async () =>
     path.resolve('src/components/enterprise/SmsCampaignCalculator.astro'),
     'utf8'
   );
-  assert.match(calculator, /illustrative volume-tier rates/);
-  assert.match(calculator, /SMS Studio/);
+  assert.match(calculator, /rate quoted by your provider/);
+  assert.match(calculator, /\/docs\/sms-gateway/);
+  assert.doesNotMatch(calculator, /SMS Studio|prepaid|volume-tier rates/);
   const playground = fs.readFileSync(
     path.resolve('src/components/enterprise/DeveloperPlayground.astro'),
     'utf8'
@@ -61,7 +62,8 @@ test('Virex enterprise interactive components and disclosure exist', async () =>
   assert.match(playground, /Run Sandbox Simulation/);
   assert.match(playground, /data-sandbox-payload/);
   assert.match(playground, /demoHmac/);
-  assert.match(playground, /simulatedDeduction/);
+  assert.match(playground, /estimatedSegments/);
+  assert.doesNotMatch(playground, /MARKCHAT_SMS_TOKEN|simulatedDeduction|\bwallet\b/);
   assert.match(playground, /never contacts an API/);
 
   const readiness = fs.readFileSync(

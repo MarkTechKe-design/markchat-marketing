@@ -97,7 +97,7 @@ test('Integrations Page & CMS — Source File Verification', async (t) => {
       featuredContent,
       /Safaricom M-Pesa \(Daraja C2B &amp; \/stk Checkout\)|Safaricom M-Pesa \(Daraja C2B & \/stk Checkout\)/
     );
-    assert.match(featuredContent, /Bulk SMS &amp; Two-Way Messaging|Bulk SMS & Two-Way Messaging/);
+    assert.match(featuredContent, /Bring Your Own SMS Provider/);
     assert.match(
       featuredContent,
       /Website Live Chat &amp; Self-Service Help Center|Website Live Chat & Self-Service Help Center/
@@ -206,7 +206,7 @@ test('Integrations Page & CMS — Live HTTP Route Verification', async (t) => {
     assert.match(res.body, /Connect the Tools Your Business Already Uses\./);
     assert.match(res.body, /WhatsApp Business Cloud API/);
     assert.match(res.body, /Safaricom M-Pesa/);
-    assert.match(res.body, /Africa[’']s Talking|Africa(&#39;|&apos;)s Talking/);
+    assert.match(res.body, /Bring Your Own SMS Provider/);
     assert.match(res.body, /Developer REST APIs &amp; Webhooks|Developer REST APIs & Webhooks/);
     assert.match(res.body, /id="integration-search"/);
     assert.match(res.body, /id="integrations-grid"/);

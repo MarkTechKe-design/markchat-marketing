@@ -35,7 +35,7 @@ export const navigation: Navigation = {
       { label: 'All Integrations', href: '/integrations' },
       { label: 'Safaricom M-Pesa Daraja', href: '/integrations/safaricom-mpesa-daraja' },
       { label: 'WhatsApp Cloud API', href: '/integrations/whatsapp-cloud-api' },
-      { label: 'Pochi la Biashara Sync', href: '/integrations/pochi-la-biashara-sync' },
+      { label: 'BYO SMS Setup', href: '/docs/sms-gateway' },
     ],
     resources: [
       { label: 'Documentation', href: '/docs', feature: 'docs' },

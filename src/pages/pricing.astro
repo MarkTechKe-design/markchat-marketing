@@ -13,6 +13,7 @@ import MCCard from '@/components/design-system/MCCard.astro';
 import MCStatusBadge from '@/components/design-system/MCStatusBadge.astro';
 import { siteConfig } from '@/config';
 import { fetchPricingMatrix, fetchFaqs } from '@/lib/cms-api';
+import { hasLegacySmsOffer } from '@/lib/sms-product-policy';
 
 const [matrix, faqsList] = await Promise.all([fetchPricingMatrix(), fetchFaqs()]);
 const deferred =
@@ -29,8 +30,11 @@ const plans = matrix.tiers.map((tier) => ({
   highlighted: tier.highlighted,
   badge: deferred.test(tier.badge || '') ? 'Workspace plan' : tier.badge,
   cta: {
-    label: tier.ctaLabel,
-    href: /^\/(?!\/)/.test(tier.ctaHref) ? tier.ctaHref : '/contact',
+    label: hasLegacySmsOffer(tier.ctaLabel) ? 'Contact Sales' : tier.ctaLabel,
+    href:
+      /^\/(?!\/)/.test(tier.ctaHref) && !hasLegacySmsOffer(tier.ctaHref)
+        ? tier.ctaHref
+        : '/contact',
   },
 }));
 

@@ -7,9 +7,9 @@ import DashboardLayout from '@/layouts/DashboardLayout.astro';
 import Card from '@dashboard-ui/Card.astro';
 import Modal from '@dashboard-ui/Modal.astro';
 import { Icon } from 'astro-icon/components';
-import { fetchLegalPolicies } from '@/lib/cms-api';
+import { adminFetchLegalPolicies } from '@/lib/cms-api';
 
-const policies = await fetchLegalPolicies();
+const policies = await adminFetchLegalPolicies();
 ---
 
 <DashboardLayout

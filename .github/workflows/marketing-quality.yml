@@ -17,7 +17,13 @@ jobs:
     timeout-minutes: 15
     env:
       SITE_URL: https://markchat.co.ke
-      PUBLIC_CONTROL_PLANE_URL: http://localhost:5000
+      PUBLIC_CONTROL_PLANE_URL: https://api.markchat.co.ke
+      CONTROL_PLANE_PUBLIC_URL: https://app.markchat.co.ke/_cp
+      PUBLIC_BRIDGE_API_URL: https://app.markchat.co.ke/_cms
+      PUBLIC_CORE_URL: https://app.markchat.co.ke
+      PUBLIC_APP_URL: https://app.markchat.co.ke
+      MARKETING_CMS_PUBLIC_URL: https://app.markchat.co.ke/_cms
+      PUBLIC_MARKETING_URL: https://markchat.co.ke
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

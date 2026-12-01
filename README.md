@@ -7,7 +7,7 @@ The acquisition, content, pricing, documentation and signup experience for MarkC
 ## Product boundaries
 
 - **MarkChat Core**: recurring workspace subscriptions (Starter/Growth/Scale, KES prices from Control Plane); channel availability and AI/M-Pesa features depend on actual merchant and Core provisioning.
-- **MarkChat SMS Studio**: separate prepaid KES credit wallet, eligible Sender ID review, promotional 07:00–19:00 EAT and transactional route rules. Core subscription does **not** automatically include an SMS top-up.
+- **SMS in Core**: connect an account you own with a supported SMS provider. The provider approves your sender and bills your business directly for messaging.
 - **Control Plane**: the only authority for tenant registration, approved plan catalog, configurable trial policy (720 hours by default), subscription state, verified Paystack checkout and service entitlements. Annual paid billing is **not yet implemented**.
 - **MarkChat Core**: intentionally inaccessible and unlinked in the current phase. Do not represent an illustrative client workflow as a deployed production feature.
 
@@ -43,7 +43,7 @@ When `interval=annual` is supplied, checkout is intentionally blocked until Cont
 
 ## CMS, documentation and safety
 
-`src/lib/cms-api.ts` provides published content and authorized pricing information; offline fallback data is not payment authority. A subset of pre-Core guides that assert unverified Core operations or unsafe API token practices are held as content drafts pending an authorized Core review. The SMS Studio guide remains published with the actual approved-wallet/KYC policy.
+`src/lib/cms-api.ts` provides published content and authorized pricing information; offline fallback data is not payment authority. A subset of pre-Core guides that assert unverified Core operations or unsafe API token practices are held as content drafts pending an authorized Core review. The [SMS setup guide](src/content/docs/sms-gateway.md) documents the provider-owned setup in Core.
 
 Real product screenshots, supplier integrations, security claims, quantified marketing statistics and customer testimonials require evidence before publication. Do not include real customer KYC documents, Paystack secrets, internal tokens or production payment credentials in client-facing Astro code.
 
@@ -78,6 +78,6 @@ npm test
 - `SenderReadinessMatrix.astro` compares illustrative 24/7 transactional eligibility with 07:00–19:00 EAT promotional scheduling and requires consent and opt-out handling. The checklist verifies local input formatting only; carrier acceptance and KYC approval must be obtained separately.
 - `EnterpriseScopeFields.astro` enriches existing `/demo` and `/contact?topic=enterprise` form submissions with requested SMS volume, channels, and M-Pesa mode. A scoped summary is serialized through the existing CMS lead contract; no second or unapproved submission endpoint was added.
 - `fetchPricingMatrix()` obtains the Control Plane catalog from `PUBLIC_CONTROL_PLANE_URL/api/v1/billing/plans` **at static build time**. It understands `{ data: { plans } }` and `{ plans }`, checks numeric KES prices, maps declared seat/inbox caps and boolean entitlements, and falls back to static canonical tiers if offline. Live checkout remains server-authoritative; an already-generated static website does not refresh catalog prices until the next build.
-- Annual checkout remains unsupported; SMS wallet credits are separate from Core workspace subscriptions.
+- Core workspace checkout uses the published subscription catalog. SMS usage is billed directly by your chosen provider.
 
 Quality gate: `npm run check && npm run build && npm test`. The full test command launches a temporary local preview server on port 4321. Run formatting before checks if the branch contains freshly authored Astro components: `npm run format`. GitHub Actions is **read-only** and does not auto-commit into `main`; runners and permissions must be configured for the build to execute. All browser and billing flows require staging acceptance before production use.

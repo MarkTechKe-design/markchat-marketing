@@ -6,7 +6,7 @@ const { variant = 'demo' } = Astro.props;
 const prefix = variant === 'demo' ? 'demo' : 'contact';
 const channels = [
   ['whatsapp', 'WhatsApp Cloud'],
-  ['sms', 'Bulk SMS'],
+  ['sms', 'Bring Your Own SMS Provider'],
   ['instagram', 'Instagram / Messenger'],
   ['live-chat', 'Website Live Chat'],
 ];
@@ -18,8 +18,7 @@ const channels = [
 >
   <legend class="px-2 text-sm font-bold text-text">Enterprise scope & volume</legend>
   <p class="text-xs leading-relaxed text-text-muted">
-    Optional details help us prepare a relevant discussion. This is not a live quote or an automatic
-    integration order.
+    These optional details help us prepare for your discussion.
   </p>
   <div>
     <label for={prefix + '-scope-volume'} class="text-sm font-semibold text-text block mb-2"
@@ -63,12 +62,11 @@ const channels = [
       <option value="unsure">Still exploring</option>
       <option value="paybill">Safaricom Daraja Paybill</option>
       <option value="till">Buy Goods Till</option>
-      <option value="pochi">Pochi la Biashara</option>
       <option value="none">No M-Pesa integration planned</option>
     </select>
   </div>
   <p class="text-xs text-text-muted">
-    Provider permissions, onboarding and payable fees are confirmed separately. Do not include API
-    credentials or personal payment details.
+    Your SMS provider handles sender approval and messaging charges. Keep API credentials and
+    personal payment details out of this form.
   </p>
 </fieldset>

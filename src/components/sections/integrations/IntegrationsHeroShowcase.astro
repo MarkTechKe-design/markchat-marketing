@@ -3,7 +3,7 @@
  * IntegrationsHeroShowcase - Interconnected Ecosystem Visual Hub
  *
  * Demonstrates MarkChat as the central orchestration engine connected to
- * Kenyan mobile money, official Meta WhatsApp, Africa's Talking SMS, and developer APIs.
+ * Kenyan mobile money, official Meta WhatsApp, BYO SMS, and developer APIs.
  */
 import { Icon } from 'astro-icon/components';
 import IntegrationIcon from '@/components/ui/IntegrationIcon.astro';
@@ -84,12 +84,11 @@ import { siteConfig } from '@/config';
         class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between group hover:border-amber-500/50 transition-all shadow-none"
       >
         <div class="flex items-center gap-3 min-w-0">
-          <IntegrationIcon iconKey="africas-talking" name="Africa's Talking" size="sm" />
+          <IntegrationIcon iconKey="sms" name="BYO SMS" size="sm" />
           <div class="min-w-0">
-            <h4 class="text-xs font-bold text-slate-900 dark:text-white truncate">
-              Africa's Talking SMS
-            </h4>
-            <span class="text-[10px] text-slate-500 dark:text-slate-400">BYOC Direct Carrier</span>
+            <h4 class="text-xs font-bold text-slate-900 dark:text-white truncate">BYO SMS</h4>
+            <span class="text-[10px] text-slate-500 dark:text-slate-400">Your provider account</span
+            >
           </div>
         </div>
         <span
@@ -236,11 +235,11 @@ import { siteConfig } from '@/config';
     </span>
     <span class="flex items-center gap-1.5 font-medium">
       <Icon name="lucide:check-circle" class="w-3.5 h-3.5 text-emerald-500" />
-      Pochi la Biashara SMS Forwarder
+      Provider-Approved Sender ID
     </span>
     <span class="flex items-center gap-1.5 font-medium">
       <Icon name="lucide:check-circle" class="w-3.5 h-3.5 text-emerald-500" />
-      Zero Platform Markup on BYOC SMS
+      Direct SMS Provider Billing
     </span>
   </div>
 </div>

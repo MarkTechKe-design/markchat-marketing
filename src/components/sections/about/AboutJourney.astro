@@ -1,0 +1,35 @@
+---
+import type { AboutContent } from '@/lib/about-content';
+import { Icon } from 'astro-icon/components';
+
+interface Props {
+  content: AboutContent['journey'];
+}
+const { content } = Astro.props;
+const icons = ['lucide:layout-dashboard', 'lucide:network', 'lucide:workflow'];
+---
+
+<section class="about-section about-surface" aria-labelledby="about-journey-title">
+  <div class="about-wrap">
+    <header class="about-section-heading" data-about-reveal>
+      <p class="about-eyebrow">{content.eyebrow}</p>
+      <h2 id="about-journey-title">{content.title}</h2>
+    </header>
+    <ol class="about-journey" role="list">
+      {
+        content.items.map((item, index) => (
+          <li class="about-stage" data-about-reveal style={`--about-order: ${index}`}>
+            <div class="about-stage-marker" aria-hidden="true">
+              {String(index + 1).padStart(2, '0')}
+            </div>
+            <div class="about-stage-body">
+              <Icon name={icons[index]} class="size-7 text-primary" aria-hidden="true" />
+              <h3>{item.title}</h3>
+              <p>{item.detail}</p>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</section>

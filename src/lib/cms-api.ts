@@ -7,6 +7,13 @@
 
 import type { HeroMediaPage, HeroMediaSettings } from './types';
 import { normalizeHeroMedia } from './hero-media.ts';
+import { hasLegacySmsOffer, hasUnsupportedSmsProviderClaim } from './sms-product-policy.ts';
+import {
+  isCompleteAboutContent,
+  normalizeAboutContent,
+  readPublishedAboutContent,
+  type AboutContent,
+} from './about-content.ts';
 
 export type CmsLifecycleStatus = 'published' | 'draft' | 'paused' | 'archived';
 
@@ -398,6 +405,7 @@ export interface LeadPayload {
 
 import {
   DEFAULT_LEGAL_POLICIES,
+  normalizePublishedSmsClauses,
   type LegalPolicy,
   type LegalPolicyAuditItem,
 } from '../data/legal-policies.ts';
@@ -441,7 +449,6 @@ const DEFAULT_PRICING_MATRIX: PricingMatrixResponse = {
       features: [
         'Up to 3 Team Agent seats',
         'Up to 2 Inboxes (WhatsApp Cloud or Web)',
-        'Prepaid SMS credits and approved Sender IDs billed separately',
         'Safaricom Daraja C2B Payment Verification',
         'Full access to shared inbox & customer contacts',
         'Standard Email & Community support',
@@ -483,7 +490,7 @@ const DEFAULT_PRICING_MATRIX: PricingMatrixResponse = {
       features: [
         'Up to 25 Team Agent seats',
         'Unlimited Inboxes across all channels',
-        'BYO SMS Gateway with multi-sender support',
+        'BYO SMS Gateway integration',
         'Advanced M-Pesa automated transaction workflows',
         'Full workspace analytics & agent performance metrics',
         'Priority SLA & Dedicated Support',
@@ -524,8 +531,8 @@ const DEFAULT_PRICING_MATRIX: PricingMatrixResponse = {
     },
     {
       key: 'byo_sms_gateway',
-      name: 'BYO SMS Gateway (Africa’s Talking)',
-      description: 'Connect your own carrier credentials with zero MarkChat markup',
+      name: 'BYO SMS Gateway',
+      description: 'Connect your own SMS provider account and pay that provider directly',
       starter: true,
       growth: true,
       scale: true,
@@ -633,7 +640,7 @@ Over 94% of smartphone users in Kenya rely on WhatsApp for personal and commerci
 ### Connecting Meta Cloud API to Safaricom Daraja
 Using MarkChat’s built-in connector:
 - Connect your official WhatsApp Business number via Meta Cloud API without phone number bans.
-- Link your Safaricom Paybill, Buy Goods Till, or Pochi la Biashara.
+- Connect your eligible Safaricom Paybill or Buy Goods Till using authorized Daraja credentials.
 - Enable automatic transaction matching: when payments arrive, MarkChat matches the customer’s phone number or account reference and responds automatically on WhatsApp within 2 seconds.
     `,
     author: {
@@ -651,16 +658,17 @@ Using MarkChat’s built-in connector:
   {
     id: 'post-3',
     slug: 'bulk-sms-campaigns-africas-talking-vs-byoc',
-    title: 'Scaling Bulk SMS Campaigns in Kenya: Africa’s Talking Gateway vs BYOC Explained',
-    excerpt:
-      'Understand carrier pricing, delivery rate guarantees, and how to use Bring Your Own Carrier (BYOC) for zero-markup SMS delivery.',
+    title: 'How to Use Your Own SMS Provider in MarkChat Core',
+    excerpt: 'Connect your own supported SMS provider and approved sender in MarkChat Core.',
     content: `
-Bulk SMS remains one of the highest-converting customer retention channels in Kenya, boasting open rates exceeding 98%. However, unexpected markup costs and delayed message delivery can stifle marketing ROI.
+Use an SMS provider account you own to send messages from MarkChat Core. Your provider handles billing and sender approvals.
 
-### Managed Bundles vs. BYOC
-MarkChat provides two flexible ways to run Bulk SMS:
-1. **Prepaid Bundles:** Instant setup. Top up seamlessly via M-Pesa STK push.
-2. **Bring Your Own Carrier (BYOC):** Plug in your existing Africa’s Talking API key and registered Sender ID. MarkChat routes messages directly through your carrier credentials with 0% platform markup.
+### Set up your SMS channel
+1. Confirm your account is enabled for the intended message type and obtain a provider-approved Sender ID.
+2. Add an SMS inbox in MarkChat Core and select a provider offered in your workspace and supply the requested credentials and sender.
+3. Send a test message to an opted-in recipient. Review delivery status and charges with your provider.
+
+See the [BYO SMS setup guide](/docs/sms-gateway) for details.
     `,
     author: {
       name: 'Brian Kiprop',
@@ -669,7 +677,7 @@ MarkChat provides two flexible ways to run Bulk SMS:
     },
     publishedDate: '2026-11-02T14:15:00Z',
     category: 'Bulk Messaging',
-    tags: ['Bulk SMS', 'Africa’s Talking', 'BYOC', 'Retention'],
+    tags: ['Bulk SMS', 'SMS provider', 'BYOC', 'Retention'],
     readingTime: '5 min read',
     status: 'published',
     featured: false,
@@ -721,7 +729,7 @@ const DEFAULT_CAREERS: Career[] = [
     responsibilities: [
       'Scale real-time WebSocket and webhook ingestion for Meta Cloud API and Safaricom Daraja C2B',
       'Optimize database queries and transactional consistency to prevent double-spending or replay attacks',
-      'Maintain reliable low-latency integration with Africa’s Talking and local SMS aggregators',
+      'Maintain supported SMS provider integrations',
       'Mentor junior engineers and champion clean, resilient TypeScript code',
     ],
     requirements: [
@@ -761,9 +769,9 @@ const DEFAULT_CAREERS: Career[] = [
     experienceLevel: 'Mid-Level',
     salaryRange: 'KES 120,000 - 180,000 / mo',
     shortDescription:
-      'Guide Kenyan retailers, pharmacies, and enterprises through setting up WhatsApp Cloud, Daraja Paybills, and Pochi sync.',
+      'Guide Kenyan retailers, pharmacies, and enterprises through setting up WhatsApp Cloud and authorized Daraja Paybills.',
     description:
-      'Guide Kenyan retailers, clinics, and enterprises through setting up their WhatsApp Cloud numbers, Daraja Paybills, and Pochi sync.',
+      'Guide Kenyan retailers, clinics, and enterprises through setting up their WhatsApp Cloud numbers and authorized Daraja Paybills.',
     responsibilities: [
       'Onboard new business clients and configure their Safaricom Till/Paybill credentials',
       'Train merchant sales teams on using in-chat /stk checkout and Markcopilot AI drafts',
@@ -979,7 +987,7 @@ export const DEFAULT_FAQ_CATEGORIES: FaqCategoryItem[] = [
   {
     id: 'sms',
     name: 'Bulk SMS & Channels',
-    description: 'Africa’s Talking integration, BYOC, custom sender IDs, and WhatsApp Cloud API.',
+    description: 'Bring-your-own SMS provider, sender approval, and WhatsApp Cloud API.',
     icon: 'lucide:message-square',
     order: 3,
     status: 'published',
@@ -1022,10 +1030,9 @@ const DEFAULT_FAQS: FaqItem[] = [
   },
   {
     id: 'faq-2',
-    question:
-      'Do I need my own Safaricom Paybill or can I use Buy Goods Till or Pochi la Biashara?',
+    question: 'Which merchant accounts can I use for M-Pesa verification?',
     answer:
-      'MarkChat supports all 4 Kenyan mobile money setups! You can connect your dedicated Safaricom Paybill or Buy Goods Till via official Daraja API credentials, use a shared Bank Paybill with account reference routing (Equity, KCB, Co-op, NCBA), or connect your personal line or Pochi la Biashara via our real-time Android SMS sync forwarder.',
+      'Core verifies payments using authorized Safaricom Daraja credentials for an eligible merchant Paybill or Till. Confirm provider access and callback configuration before going live.',
     category: 'mpesa',
     order: 2,
     status: 'published',
@@ -1043,7 +1050,7 @@ const DEFAULT_FAQS: FaqItem[] = [
     id: 'faq-4',
     question: 'How does Bulk SMS work and what is Bring Your Own Carrier (BYOC)?',
     answer:
-      'You can top up prepaid SMS bundles seamlessly via M-Pesa. If your business already has an Africa’s Talking account with custom sender IDs or negotiated high-volume carrier rates, you can enable BYOC in MarkChat: plug in your API credentials to send messages with 0% platform markup.',
+      'Connect your own account with a supported SMS provider in a MarkChat Core inbox. Enter the credentials and approved sender requested for your provider. Your business pays your SMS provider directly.',
     category: 'sms',
     order: 4,
     status: 'published',
@@ -1061,7 +1068,7 @@ const DEFAULT_FAQS: FaqItem[] = [
     id: 'faq-6',
     question: 'How long does workspace setup and channel onboarding take?',
     answer:
-      'Setting up your MarkChat workspace takes less than 5 minutes. Connecting your Safaricom Daraja API credentials, Africa’s Talking Bulk SMS, or WhatsApp Business Cloud API involves simple guided configuration in the settings panel. Our Nairobi team also provides guided technical onboarding and live setup assistance.',
+      'Setting up your MarkChat workspace takes less than 5 minutes. Connecting your Safaricom Daraja API credentials, SMS with your own provider, or WhatsApp Business Cloud API involves simple guided configuration in the settings panel. Our Nairobi team also provides guided technical onboarding and live setup assistance.',
     category: 'general',
     order: 6,
     status: 'published',
@@ -1070,7 +1077,7 @@ const DEFAULT_FAQS: FaqItem[] = [
     id: 'faq-7',
     question: 'Which communication channels can I connect to my MarkChat inbox?',
     answer:
-      'MarkChat consolidates WhatsApp Business Cloud API, Africa’s Talking Bulk SMS & BYOC, Instagram Direct Messages, Facebook Messenger, Telegram Bot, and Website Live Chat into a single unified shared team inbox. Your agents manage all incoming customer inquiries from one screen.',
+      'MarkChat consolidates WhatsApp Business Cloud API, bring-your-own SMS, Instagram Direct Messages, Facebook Messenger, Telegram Bot, and Website Live Chat into a single unified shared team inbox. Your agents manage all incoming customer inquiries from one screen.',
     category: 'sms',
     order: 7,
     status: 'published',
@@ -1200,7 +1207,7 @@ const DEFAULT_INTEGRATIONS: MarketingIntegration[] = [
       'Cryptographic TransID Verification: prevents counterfeit screenshot and duplicate transaction replay fraud',
       'Sub-10 Second In-Chat Checkout Completion: buyers never switch apps or mistype Till numbers',
       'Automated Accounting & Ledger Reconciliation: every TransID matched to customer order history',
-      'Supports Paybill, Buy Goods Till & Pochi la Biashara with zero hardware POS machines required',
+      'Works with eligible Safaricom Daraja Paybill or Buy Goods Till accounts',
     ],
     setupRequirements:
       'Safaricom Daraja Developer Consumer Key, Consumer Secret, and Business Shortcode (Paybill or Buy Goods Till).',
@@ -1240,26 +1247,26 @@ const DEFAULT_INTEGRATIONS: MarketingIntegration[] = [
   {
     id: 'int-3',
     slug: 'africas-talking-bulk-sms',
-    name: 'Bulk SMS & BYOC (Africa’s Talking)',
+    name: 'Bring Your Own SMS Provider',
     category: 'SMS Gateway',
-    iconKey: 'africas-talking',
+    iconKey: 'sms',
     shortDescription:
-      'Kenyan SMS gateway with two-way messaging, Alphanumeric Sender IDs, and Bring Your Own Carrier (BYOC) direct billing.',
+      'Connect your own supported SMS provider in MarkChat Core. Your provider approves senders and bills your business directly.',
     overview:
-      'Bulk SMS remains a vital communication channel for Kenyan retail and logistics. MarkChat integrates directly with Africa’s Talking, allowing businesses to connect their own carrier credentials (BYOC) with zero per-message platform markup.',
+      'MarkChat Core uses Bring Your Own Carrier (BYOC) for SMS. Choose a provider offered in your workspace, such as Twilio or Bandwidth. Africa’s Talking is unavailable as a native SMS provider in V1.',
     howItWorksSteps: [
-      'Connect your existing Africa’s Talking API key and custom registered Alphanumeric Sender ID.',
-      'Configure automated transactional SMS notifications, order receipts, and customer updates.',
-      'Dispatch automated order receipts, abandoned cart reminders, and targeted segment broadcasts at scale.',
+      'Create an SMS inbox in MarkChat Core. Select a supported provider and enter the requested account credentials and approved sender.',
+      'Send a test message to a consenting recipient and check its status with your provider.',
+      'For two-way messaging, confirm your inbound route with your provider and follow its callback setup instructions.',
     ],
     businessBenefits: [
-      'Direct Telco Routing via Safaricom, Airtel, and Telkom cellular networks',
-      'Zero Platform Markup on BYOC (Bring Your Own Carrier) accounts with negotiated carrier rates',
-      'Transparent Carrier Billing: all SMS costs handled directly with your Africa’s Talking account',
-      'Automated 2-way SMS conversations that feed directly into your central MarkChat team inbox',
+      'Use the routes and sender settings approved on your provider account',
+      'Use your existing account if your SMS provider is supported',
+      'Pay your SMS provider directly for messaging',
+      'Handle inbound replies in the team inbox when your provider route supports them',
     ],
     setupRequirements:
-      'Africa’s Talking API username and API key (or use built-in MarkChat prepaid SMS route).',
+      'Your own account with a supported SMS provider, the credentials it requires, and a provider-approved sender.',
     isPopular: true,
     isFeatured: true,
     status: 'published',
@@ -1346,34 +1353,6 @@ const DEFAULT_INTEGRATIONS: MarketingIntegration[] = [
     isFeatured: true,
     status: 'published',
     sortOrder: 6,
-  },
-  {
-    id: 'int-7',
-    slug: 'pochi-la-biashara-sync',
-    name: 'Pochi la Biashara & Personal Till Sync',
-    category: 'Payments',
-    iconKey: 'pochi',
-    shortDescription:
-      'Android SMS forwarder sync for instant mobile money receipting on Pochi lines and personal Till accounts.',
-    overview:
-      'Hundreds of thousands of Kenyan micro-merchants and Instagram dukas trade on Safaricom Pochi la Biashara or personal phone lines rather than formal corporate Paybills. MarkChat bridges this gap using a lightweight Android forwarder app that captures incoming M-Pesa notification SMS messages in real time.',
-    howItWorksSteps: [
-      'Install the secure MarkChat Sync companion app on your merchant Android phone.',
-      'When customer pays via Pochi la Biashara or Till, the app reads the Safaricom SMS alert instantly.',
-      'MarkChat matches the payment amount and sender phone number to the open customer chat within 2 seconds.',
-    ],
-    businessBenefits: [
-      'No Formal Business Registration or corporate Daraja Paybill required to start automated verification',
-      'Works with Solo Merchant Pochi lines, personal Send Money numbers, and Buy Goods Tills',
-      'Instant In-Chat Notification alerting agents the exact second customer funds reflect on device',
-      'Encrypted Local Forwarding ensuring zero banking credentials or PINs are ever exposed',
-    ],
-    setupRequirements:
-      'Android smartphone running Android 8.0+ with active Safaricom SIM receiving M-Pesa notifications.',
-    isPopular: true,
-    isFeatured: false,
-    status: 'published',
-    sortOrder: 7,
   },
   {
     id: 'int-8',
@@ -1766,17 +1745,17 @@ const DEFAULT_FEATURES: MarketingFeature[] = [
     eyebrow: 'WhatsApp Cloud API & BYOC SMS',
     category: 'Channels',
     summary:
-      'Connect official Meta WhatsApp Business Cloud and Africa’s Talking Bulk SMS with zero MarkChat per-message markups.',
+      'Connect Meta WhatsApp Business Cloud and your own supported SMS provider in MarkChat Core.',
     description:
-      'Deliver official WhatsApp messaging using Meta’s Cloud API with permanent access tokens, pre-approved message templates, and interactive quick replies. Connect Africa’s Talking via Bring Your Own Carrier (BYOC) to send branded notifications with your CAK-approved Alphanumeric Sender ID, paying your carrier directly.',
+      'Deliver official WhatsApp messaging using Meta’s Cloud API with permanent access tokens, pre-approved message templates, and interactive quick replies. For SMS, select a supported provider in Core and use its approved sender. Pay your SMS provider directly.',
     icon: 'lucide:message-square',
     mediaType: 'conceptual_card',
     mediaPosition: 'right',
     highlights: [
       'Official WhatsApp Business Cloud API with Meta-approved templates',
-      'Africa’s Talking BYOC gateway with custom Alphanumeric Sender IDs',
+      'BYO SMS with an approved sender from your provider',
       'Two-way SMS conversation threading via inbound carrier callbacks',
-      'Zero message volume markup from MarkChat—pay your carrier directly',
+      'SMS usage billed directly by your provider',
     ],
     ctaText: 'View SMS Gateway Guide',
     ctaUrl: '/docs/sms-gateway',
@@ -1844,20 +1823,19 @@ const DEFAULT_FEATURES: MarketingFeature[] = [
     id: 'feat-mobile-money-connectivity',
     slug: 'kenyan-mobile-money-connectivity',
     title: 'Kenyan Mobile Money Connectivity Options',
-    eyebrow: 'Daraja, Bank Paybills & Pochi Sync',
+    eyebrow: 'Daraja & Bank Paybills',
     category: 'Mobile Money',
     summary:
-      'Flexible integration paths supporting registered corporate shortcodes, bank paybills, and shop phone sync.',
+      'Flexible integration paths for eligible registered merchant shortcodes and bank Paybills.',
     description:
-      'Whether operating an official corporate Paybill, a bank-hosted shortcode (Equity, KCB, Co-op with account reference routing), or a personal Pochi la Biashara line, MarkChat adapts to your business reality. Informal merchants can sync SMS receipts in real time using our companion Android bridge APK over secure websockets.',
+      'Connect authorized payment providers for eligible merchant Paybill or Till accounts and confirm which bank Paybill options support account reference routing.',
     icon: 'lucide:credit-card',
     mediaType: 'conceptual_card',
     mediaPosition: 'left',
     highlights: [
       'Direct Safaricom Daraja API support for dedicated Paybill and Till numbers',
       'Shared Bank Paybill routing based on invoice account reference matching',
-      'Companion Android forwarder APK for Pochi la Biashara shop phones',
-      'Encrypted websocket receipt streaming into customer conversation timelines',
+      'Verified payment activity in the customer conversation timeline',
     ],
     ctaText: 'Read Mobile Money Guide',
     ctaUrl: '/docs/mpesa-setup',
@@ -1913,12 +1891,12 @@ const DEFAULT_FEATURES_SETTINGS: FeaturesPageSettings = {
     {
       question: 'Which communication channels does MarkChat connect?',
       answer:
-        'MarkChat natively connects official Meta WhatsApp Business Cloud API, Africa’s Talking Bulk SMS, Instagram Direct Messages, Facebook Messenger, embeddable Website Live Chat, and incoming customer support email.',
+        'MarkChat natively connects official Meta WhatsApp Business Cloud API, SMS with your own provider, Instagram Direct Messages, Facebook Messenger, embeddable Website Live Chat, and incoming customer support email.',
     },
     {
       question: 'How does Bring Your Own Carrier (BYOC) Bulk SMS work?',
       answer:
-        'With BYOC, you connect your own Africa’s Talking API key and approved Alphanumeric Sender ID directly into MarkChat. You pay Africa’s Talking directly at wholesale volume rates with zero message markup from MarkChat.',
+        'Add an SMS inbox in MarkChat Core and choose a provider offered in your workspace. Use your own account credentials and approved sender. Pay your provider directly for SMS usage.',
     },
     {
       question: 'How does the in-chat M-Pesa /stk command work?',
@@ -1929,11 +1907,6 @@ const DEFAULT_FEATURES_SETTINGS: FeaturesPageSettings = {
       question: 'Can multiple agents respond to customer chats simultaneously?',
       answer:
         'Yes. MarkChat is built for team collaboration with role-based seats (Owner, Admin, Agent). Built-in real-time collision detection alerts agents when a teammate is viewing or typing a reply, preventing conflicting answers or duplicate prompts.',
-    },
-    {
-      question: 'What if my business uses Pochi la Biashara instead of a corporate Paybill?',
-      answer:
-        'Merchants without corporate Daraja credentials can use our companion MarkChat Android SMS Bridge APK. Running on your shop phone, it securely forwards incoming Safaricom payment confirmation SMS notifications into MarkChat in real time.',
     },
     {
       question: 'Can we integrate MarkChat with our existing ERP or custom software?',
@@ -1948,7 +1921,7 @@ const DEFAULT_HOMEPAGE_SETTINGS: HomepageSettings = {
     badge: 'Unified Customer Communications & Engagement Platform',
     title: 'Bring Customer Conversations, Engagement & Sales Together',
     subtitle:
-      'Unify WhatsApp Business Cloud, Africa’s Talking Bulk SMS, Instagram DMs, Messenger, and website live chat into one collaborative team inbox. Empower your support team, automate repetitive queries with Markcopilot AI, and close deals with in-chat M-Pesa.',
+      'Unify WhatsApp Business Cloud, SMS with your own provider, Instagram DMs, Messenger, and website live chat into one collaborative team inbox. Empower your support team, automate repetitive queries with Markcopilot AI, and close deals with in-chat M-Pesa.',
     primaryCtaLabel: 'Book Live Demo',
     primaryCtaHref: '/demo',
     secondaryCtaLabel: 'Explore Plans & Pricing',
@@ -2725,6 +2698,12 @@ export async function updateCareerApplicationStatus(
   }
 }
 
+function isCurrentSmsFaq(faq: { question: string; answer: string }): boolean {
+  return (
+    !hasLegacySmsOffer(faq.question, faq.answer) && !hasUnsupportedSmsProviderClaim(faq.answer)
+  );
+}
+
 /**
  * Fetch all published FAQs
  */
@@ -2736,13 +2715,17 @@ export async function fetchFaqs(): Promise<FaqItem[]> {
     });
     if (res.ok) {
       const data: FaqItem[] = await res.json();
-      return data.filter((item) => item.status === 'published').sort((a, b) => a.order - b.order);
+      return data
+        .filter((item) => item.status === 'published' && isCurrentSmsFaq(item))
+        .sort((a, b) => a.order - b.order);
     }
   } catch {
     // Fallback
   }
   const allFaqs = getLocalItem<FaqItem[]>(STORAGE_KEYS.faqs, DEFAULT_FAQS);
-  return allFaqs.filter((item) => item.status === 'published').sort((a, b) => a.order - b.order);
+  return allFaqs
+    .filter((item) => item.status === 'published' && isCurrentSmsFaq(item))
+    .sort((a, b) => a.order - b.order);
 }
 
 /**
@@ -2817,6 +2800,76 @@ export async function adminFetchFaqCategories(): Promise<FaqCategoryItem[]> {
   return categories.sort((a, b) => a.order - b.order);
 }
 
+const RETIRED_SMS_SLUGS = new Set([
+  'pochi-la-biashara-sync',
+  'pochi-till-sync',
+  'android-sms-bridge',
+  'sms-bridge',
+  'sms-studio',
+]);
+
+function publicIntegration(item: MarketingIntegration): MarketingIntegration | null {
+  if (item.status !== 'published' || RETIRED_SMS_SLUGS.has(item.slug)) return null;
+  const businessBenefits =
+    item.slug === 'safaricom-mpesa-daraja'
+      ? item.businessBenefits.map((benefit) =>
+          benefit ===
+          'Supports Paybill, Buy Goods Till & Pochi la Biashara with zero hardware POS machines required'
+            ? 'Works with eligible Safaricom Daraja Paybill or Buy Goods Till accounts'
+            : benefit
+        )
+      : item.businessBenefits;
+  const text = [
+    item.name,
+    item.shortDescription,
+    item.overview,
+    item.setupRequirements,
+    ...item.howItWorksSteps,
+    ...businessBenefits,
+  ];
+  if (
+    item.iconKey !== 'africas-talking' &&
+    !hasLegacySmsOffer(...text) &&
+    !hasUnsupportedSmsProviderClaim(...text)
+  ) {
+    return { ...item, businessBenefits };
+  }
+  const canonical = DEFAULT_INTEGRATIONS.find((entry) => entry.slug === item.slug);
+  if (!canonical) return null;
+  return {
+    ...item,
+    name: canonical.name,
+    iconKey: canonical.iconKey,
+    logoUrl: canonical.logoUrl,
+    shortDescription: canonical.shortDescription,
+    overview: canonical.overview,
+    howItWorksSteps: canonical.howItWorksSteps,
+    businessBenefits: canonical.businessBenefits,
+    setupRequirements: canonical.setupRequirements,
+  };
+}
+
+function publicFeature(item: MarketingFeature): MarketingFeature | null {
+  if (item.status !== 'published' || RETIRED_SMS_SLUGS.has(item.slug)) return null;
+  const text = [
+    item.title,
+    item.eyebrow,
+    item.summary,
+    item.description,
+    item.badge,
+    item.mediaAlt,
+    item.ctaText,
+    item.ctaUrl,
+    ...item.highlights,
+    item.technicalDetails?.title,
+    ...(item.technicalDetails?.points ?? []),
+  ];
+  if (!hasLegacySmsOffer(...text) && !hasUnsupportedSmsProviderClaim(...text)) {
+    return item;
+  }
+  return DEFAULT_FEATURES.find((entry) => entry.slug === item.slug) ?? null;
+}
+
 /**
  * Fetch all published integrations
  */
@@ -2829,7 +2882,8 @@ export async function fetchIntegrations(): Promise<MarketingIntegration[]> {
     if (res.ok) {
       const data: MarketingIntegration[] = await res.json();
       return data
-        .filter((item) => item.status === 'published')
+        .map(publicIntegration)
+        .filter((item) => item !== null)
         .sort((a, b) => a.sortOrder - b.sortOrder);
     }
   } catch {
@@ -2840,7 +2894,8 @@ export async function fetchIntegrations(): Promise<MarketingIntegration[]> {
     DEFAULT_INTEGRATIONS
   );
   return allIntegrations
-    .filter((item) => item.status === 'published')
+    .map(publicIntegration)
+    .filter((item) => item !== null)
     .sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
@@ -2848,6 +2903,7 @@ export async function fetchIntegrations(): Promise<MarketingIntegration[]> {
  * Fetch single published integration by slug
  */
 export async function fetchIntegrationBySlug(slug: string): Promise<MarketingIntegration | null> {
+  if (RETIRED_SMS_SLUGS.has(slug)) return null;
   try {
     const res = await apiFetch(
       `${BRIDGE_API_URL}/api/public/integrations/${encodeURIComponent(slug)}`,
@@ -2858,9 +2914,7 @@ export async function fetchIntegrationBySlug(slug: string): Promise<MarketingInt
     );
     if (res.ok) {
       const item: MarketingIntegration = await res.json();
-      if (item && item.status === 'published') {
-        return item;
-      }
+      if (item?.slug === slug) return publicIntegration(item);
     }
   } catch {
     // Fallback
@@ -2869,7 +2923,8 @@ export async function fetchIntegrationBySlug(slug: string): Promise<MarketingInt
     STORAGE_KEYS.integrations,
     DEFAULT_INTEGRATIONS
   );
-  return allIntegrations.find((i) => i.slug === slug && i.status === 'published') || null;
+  const item = allIntegrations.find((i) => i.slug === slug);
+  return item ? publicIntegration(item) : null;
 }
 
 /**
@@ -2884,7 +2939,8 @@ export async function fetchFeatures(): Promise<MarketingFeature[]> {
     if (res.ok) {
       const data: MarketingFeature[] = await res.json();
       return data
-        .filter((item) => item.status === 'published')
+        .map(publicFeature)
+        .filter((item) => item !== null)
         .sort((a, b) => a.displayOrder - b.displayOrder);
     }
   } catch {
@@ -2892,7 +2948,8 @@ export async function fetchFeatures(): Promise<MarketingFeature[]> {
   }
   const allFeatures = getLocalItem<MarketingFeature[]>(STORAGE_KEYS.features, DEFAULT_FEATURES);
   return allFeatures
-    .filter((item) => item.status === 'published')
+    .map(publicFeature)
+    .filter((item) => item !== null)
     .sort((a, b) => a.displayOrder - b.displayOrder);
 }
 
@@ -2900,6 +2957,7 @@ export async function fetchFeatures(): Promise<MarketingFeature[]> {
  * Fetch single published feature by slug
  */
 export async function fetchFeatureBySlug(slug: string): Promise<MarketingFeature | null> {
+  if (RETIRED_SMS_SLUGS.has(slug)) return null;
   try {
     const res = await apiFetch(
       `${BRIDGE_API_URL}/api/public/features/${encodeURIComponent(slug)}`,
@@ -2910,15 +2968,14 @@ export async function fetchFeatureBySlug(slug: string): Promise<MarketingFeature
     );
     if (res.ok) {
       const item: MarketingFeature = await res.json();
-      if (item && item.status === 'published') {
-        return item;
-      }
+      if (item?.slug === slug) return publicFeature(item);
     }
   } catch {
     // Fallback
   }
   const allFeatures = getLocalItem<MarketingFeature[]>(STORAGE_KEYS.features, DEFAULT_FEATURES);
-  return allFeatures.find((f) => f.slug === slug && f.status === 'published') || null;
+  const item = allFeatures.find((f) => f.slug === slug);
+  return item ? publicFeature(item) : null;
 }
 
 /** Existing CMS bridge can optionally implement /api/public/hero-media/:page
@@ -3020,10 +3077,7 @@ export async function uploadHeroMediaAsset(
   return approved;
 }
 
-/**
- * Fetch Features page settings (Hero, Markcopilot, Developer, Closing CTA, FAQs)
- */
-export async function fetchFeaturesSettings(): Promise<FeaturesPageSettings> {
+async function loadFeaturesSettings(): Promise<FeaturesPageSettings> {
   try {
     const res = await apiFetch(`${BRIDGE_API_URL}/api/public/features/settings`, {
       method: 'GET',
@@ -3047,6 +3101,50 @@ export async function fetchFeaturesSettings(): Promise<FeaturesPageSettings> {
     ...local,
     hero: { ...local.hero, heroMedia: normalizeHeroMedia('features', local.hero?.heroMedia) },
   };
+}
+
+function currentSmsAction(label: string, href: string): { label: string; href: string } {
+  if (hasLegacySmsOffer(label, href) || hasUnsupportedSmsProviderClaim(label)) {
+    return { label: 'Set up SMS in Core', href: '/docs/sms-gateway' };
+  }
+  return { label, href };
+}
+
+function currentFeatureActions(section: FeaturesPageSettings['closingCta']) {
+  const primary = currentSmsAction(section.primaryCtaLabel, section.primaryCtaHref);
+  const secondary = currentSmsAction(section.secondaryCtaLabel, section.secondaryCtaHref);
+  return {
+    primaryCtaLabel: primary.label,
+    primaryCtaHref: primary.href,
+    secondaryCtaLabel: secondary.label,
+    secondaryCtaHref: secondary.href,
+  };
+}
+
+export async function fetchFeaturesSettings(): Promise<FeaturesPageSettings> {
+  const settings = await loadFeaturesSettings();
+  const closingCta = settings.closingCta ?? DEFAULT_FEATURES_SETTINGS.closingCta;
+  const markcopilotSection =
+    settings.markcopilotSection ?? DEFAULT_FEATURES_SETTINGS.markcopilotSection;
+  const markcopilotAction = currentSmsAction(
+    markcopilotSection.ctaLabel,
+    markcopilotSection.ctaHref
+  );
+  return {
+    ...settings,
+    hero: { ...settings.hero, ...currentFeatureActions(settings.hero) },
+    closingCta: { ...closingCta, ...currentFeatureActions(closingCta) },
+    markcopilotSection: {
+      ...markcopilotSection,
+      ctaLabel: markcopilotAction.label,
+      ctaHref: markcopilotAction.href,
+    },
+    faqs: (settings.faqs ?? DEFAULT_FEATURES_SETTINGS.faqs).filter(isCurrentSmsFaq),
+  };
+}
+
+export async function adminFetchFeaturesSettings(): Promise<FeaturesPageSettings> {
+  return loadFeaturesSettings();
 }
 
 /**
@@ -3311,9 +3409,7 @@ export async function submitLead(
 /**
  * Fetch all published legal policies
  */
-export async function fetchLegalPolicies(
-  status: CmsLifecycleStatus = 'published'
-): Promise<LegalPolicy[]> {
+async function loadLegalPolicies(status: CmsLifecycleStatus): Promise<LegalPolicy[]> {
   try {
     const res = await apiFetch(`${BRIDGE_API_URL}/api/public/legal`, {
       method: 'GET',
@@ -3332,6 +3428,17 @@ export async function fetchLegalPolicies(
   return allPolicies.filter((item) => (status ? item.status === status : true));
 }
 
+export async function fetchLegalPolicies(
+  status: CmsLifecycleStatus = 'published'
+): Promise<LegalPolicy[]> {
+  const policies = await loadLegalPolicies(status);
+  return status === 'published' ? policies.map(normalizePublishedSmsClauses) : policies;
+}
+
+export async function adminFetchLegalPolicies(): Promise<LegalPolicy[]> {
+  return loadLegalPolicies('published');
+}
+
 /**
  * Fetch single legal policy by slug
  */
@@ -3343,25 +3450,25 @@ export async function fetchLegalPolicyBySlug(slug: string): Promise<LegalPolicy 
     });
     if (res.ok) {
       const item: LegalPolicy = await res.json();
-      if (item) return item;
+      if (item) return item.status === 'published' ? normalizePublishedSmsClauses(item) : null;
     }
   } catch {
     // Fallback
   }
   const allPolicies = getLocalItem<LegalPolicy[]>(STORAGE_KEYS.legal, DEFAULT_LEGAL_POLICIES);
   // Match by slug or common alias (e.g., 'privacy' -> 'privacy-policy')
-  return (
-    allPolicies.find(
-      (p) =>
-        p.slug === slug ||
+  const item = allPolicies.find(
+    (p) =>
+      p.status === 'published' &&
+      (p.slug === slug ||
         (slug === 'privacy' && p.slug === 'privacy-policy') ||
         (slug === 'terms' && p.slug === 'terms-of-service') ||
         (slug === 'cookies' && p.slug === 'cookie-policy') ||
         (slug === 'acceptable-use' && p.slug === 'acceptable-use-policy') ||
         (slug === 'dpa' && p.slug === 'data-processing-agreement') ||
-        (slug === 'security' && p.slug === 'security-data-protection')
-    ) || null
+        (slug === 'security' && p.slug === 'security-data-protection'))
   );
+  return item ? normalizePublishedSmsClauses(item) : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -4469,4 +4576,66 @@ export async function deleteCmsItem(
   }
 
   return true;
+}
+
+/** About is SSG: only published bridge content enters a public build. */
+export async function fetchAboutContent(): Promise<AboutContent> {
+  const requirePublished =
+    typeof window === 'undefined' && import.meta.env?.ABOUT_CMS_REQUIRE_PUBLISHED === '1';
+  try {
+    const res = await fetch(`${BRIDGE_API_URL}/api/public/about/settings`, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(5000),
+      redirect: 'error',
+      cache: 'no-store',
+    });
+    if (res.ok) return readPublishedAboutContent(await res.json(), requirePublished);
+  } catch {
+    // Unconfigured builds keep reviewed defaults; publishing builds must never silently use them.
+  }
+  if (requirePublished) throw new Error('Unable to load the complete published About CMS record.');
+  return normalizeAboutContent(null);
+}
+
+/** Admin requests must never silently fall back to a browser-only save. */
+export async function adminFetchAboutContent(): Promise<AboutContent> {
+  if (!getAdminToken()) throw new Error('A CMS administrator session is required.');
+  const res = await apiFetch(`${BRIDGE_API_URL}/api/admin/cms/about/settings`, {
+    redirect: 'error',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${getAdminToken()}`,
+    },
+  });
+  if (!res.ok) throw new Error('About CMS bridge is unavailable or access was denied.');
+  const result = (await res.json()) as { content?: unknown };
+  if (!isCompleteAboutContent(result.content)) {
+    throw new Error('The About CMS record is missing or invalid.');
+  }
+  return normalizeAboutContent(result.content);
+}
+
+export async function updateAboutContent(content: AboutContent): Promise<AboutContent> {
+  if (!getAdminToken()) throw new Error('A CMS administrator session is required.');
+  if (!isCompleteAboutContent(content)) throw new Error('Invalid About content.');
+  const normalized = normalizeAboutContent(content);
+  const res = await apiFetch(`${BRIDGE_API_URL}/api/admin/cms/about/settings`, {
+    method: 'POST',
+    redirect: 'error',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${getAdminToken()}`,
+    },
+    body: JSON.stringify({ content: normalized }),
+  });
+  if (!res.ok) throw new Error('The About CMS did not acknowledge the save.');
+  const result = (await res.json()) as { content?: unknown; saved?: boolean };
+  if (result.saved !== true || !isCompleteAboutContent(result.content)) {
+    throw new Error('The About CMS did not return a confirmed, valid saved record.');
+  }
+  const saved = normalizeAboutContent(result.content);
+  if (JSON.stringify(saved) !== JSON.stringify(normalized)) {
+    throw new Error('The About CMS acknowledged different content. Reload before retrying.');
+  }
+  return saved;
 }

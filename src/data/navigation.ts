@@ -478,9 +478,9 @@ export const resourcesMegaMenu: MegaMenuConfig = {
         {
           items: [
             {
-              label: 'Android Bridge APK',
-              href: '/resources/downloads',
-              description: 'Official Android forwarder APK for Pochi la Biashara & Till sync',
+              label: 'SMS Provider Setup',
+              href: '/docs/sms-gateway',
+              description: 'Connect an SMS provider account you own in MarkChat Core',
               icon: 'lucide:smartphone',
             },
             {

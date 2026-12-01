@@ -1,3 +1,4 @@
+import { parseDarajaPayment, type DarajaPayment } from './daraja-checkout.ts';
 import { safeSsoRedirect } from './customer-session.ts';
 import { RegistrationError, registrationRequest } from './registration-client.ts';
 import type {
@@ -148,17 +149,53 @@ export async function prepareWorkspaceLaunch(
 export async function resolveBillingCheckout(
   existing: ExistingBillingCheckout | null,
   initialize: () => Promise<BillingCheckout>
-): Promise<{ reference: string; url: string }> {
+): Promise<{ reference: string; url: string; native?: DarajaPayment }> {
   if (existing)
     return {
       reference: existing.reference,
+      ...(existing.provider === 'daraja' ? { native: parseDarajaPayment(existing) } : {}),
       url: '/billing/return?reference=' + encodeURIComponent(existing.reference),
     };
   const checkout = await initialize();
   return {
     reference: checkout.reference,
+    ...(checkout.provider === 'daraja' ? { native: parseDarajaPayment(checkout) } : {}),
     url:
       checkout.authorizationUrl ||
       '/billing/return?reference=' + encodeURIComponent(checkout.reference),
   };
+}
+
+/** Registration capability and customer JWT are explicit, separate authorization modes. */
+export async function fetchDarajaPaymentStatus(
+  apiUrl: string,
+  expected: DarajaPayment,
+  authorization: { customerToken: string } | { registrationId: string; verificationToken: string },
+  fetcher: typeof fetch = fetch,
+  signal?: AbortSignal
+): Promise<DarajaPayment> {
+  const headers: Record<string, string> = {};
+  if ('registrationId' in authorization) {
+    if (!authorization.registrationId || !authorization.verificationToken)
+      throw new RegistrationError('Your payment authorization expired. Do not pay again.', 401);
+    headers.Authorization = `Bearer ${authorization.verificationToken}`;
+    headers['X-Registration-Id'] = authorization.registrationId;
+  } else {
+    if (!authorization.customerToken)
+      throw new RegistrationError('Please sign in to check this workspace payment.', 401);
+    headers.Authorization = `Bearer ${authorization.customerToken}`;
+  }
+  const data = await registrationRequest(
+    apiUrl,
+    '/api/v1/billing/status/' + encodeURIComponent(expected.reference),
+    {
+      method: 'GET',
+      headers,
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(15000)])
+        : AbortSignal.timeout(15000),
+    },
+    fetcher
+  );
+  return parseDarajaPayment(data.transaction, expected);
 }

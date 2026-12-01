@@ -170,7 +170,7 @@ const { action = '', method = 'POST', netlify = false, formName = 'contact' } = 
           <option value="sales">Sales &amp; Commercial Pricing</option>
           <option value="demo">Schedule a Tailored Platform Walkthrough</option>
           <option value="daraja">Safaricom Daraja API (Paybill / Till) Setup</option>
-          <option value="sms">Bulk SMS &amp; Africa’s Talking BYOC Configuration</option>
+          <option value="sms">Bring Your Own SMS Provider Setup</option>
           <option value="support">Technical Support for Active Workspace</option>
           <option value="partnership">Technology &amp; Integration Partnership</option>
           <option value="general">General Business Inquiry</option>
@@ -354,11 +354,15 @@ const { action = '', method = 'POST', netlify = false, formName = 'contact' } = 
     const form = document.getElementById('contact-form') as HTMLFormElement | null;
     if (!form) return;
     const topic = new URLSearchParams(window.location.search).get('topic');
-    if (['enterprise', 'sms-credits', 'sender-id', 'api-contract'].includes(topic || '')) {
+    if (['enterprise', 'sms-provider', 'sender-id', 'api-contract'].includes(topic || '')) {
       const enquiry = form.querySelector<HTMLSelectElement>('[name="enquiryType"]');
       if (enquiry)
         enquiry.value =
-          topic === 'api-contract' ? 'partnership' : topic === 'sender-id' ? 'sms' : 'sales';
+          topic === 'api-contract'
+            ? 'partnership'
+            : ['sender-id', 'sms-provider'].includes(topic || '')
+              ? 'sms'
+              : 'sales';
     }
 
     const renderTimeInput = document.getElementById('form-render-time') as HTMLInputElement | null;
@@ -541,7 +545,7 @@ const { action = '', method = 'POST', netlify = false, formName = 'contact' } = 
         sales: 'Sales & Pricing',
         demo: 'Platform Demo',
         daraja: 'Safaricom Daraja Setup',
-        sms: 'Bulk SMS & BYOC',
+        sms: 'Bring Your Own SMS Provider',
         support: 'Technical Support',
         partnership: 'Partnership',
         general: 'General Business',

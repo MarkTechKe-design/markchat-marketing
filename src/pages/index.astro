@@ -21,6 +21,7 @@ import MCButton from '@/components/design-system/MCButton.astro';
 
 import type { ProductWorkflow, CmsProductMediaOverride } from '@/data/product-assets';
 import { siteConfig } from '@/config';
+import { hasLegacySmsOffer } from '@/lib/sms-product-policy';
 import { fetchHomepageSettings, fetchPricingMatrix, fetchFeatures, fetchFaqs } from '@/lib/cms-api';
 
 const [homepageSettings, pricingMatrix, publishedFeatures, publishedFaqs] = await Promise.all([
@@ -41,7 +42,14 @@ const legacyHeroTitle = /Bring Customer Conversations, Engagement & Sales Togeth
 const legacyDefaultCopy = /bring customer conversations, engagement and sales together/i;
 
 function cleanCoreCopy(value: string | undefined, fallback: string): string {
-  if (!value || deferredTerms.test(value) || legacyHeroTitle.test(value)) return fallback;
+  if (
+    !value ||
+    deferredTerms.test(value) ||
+    legacyHeroTitle.test(value) ||
+    hasLegacySmsOffer(value)
+  ) {
+    return fallback;
+  }
   return value;
 }
 
@@ -51,6 +59,7 @@ function safeInternalPath(value: string | undefined, fallback: string): string {
     /^\/(?![/\\])/.test(value) &&
     !value.includes('\\') &&
     !value.includes(':') &&
+    !hasLegacySmsOffer(value) &&
     !Array.from(value).some((character) => character.charCodeAt(0) < 32)
   ) {
     return value;
