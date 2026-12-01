@@ -21,7 +21,7 @@ An **Inbox** is a dedicated gateway connecting an external communication channel
 
 Each workspace can maintain multiple distinct inboxes:
 - A **WhatsApp Business Cloud** inbox for sales inquiries.
-- An **Africa's Talking SMS** inbox for payment notifications and delivery updates.
+- An **SMS** inbox using [your own supported provider](/docs/sms-gateway).
 - An **Instagram Direct Messages** inbox for influencer and social queries.
 - A **Website Live Chat** inbox embedded on your public e-commerce store.
 - An **Email Support** inbox for formal corporate ticketing.

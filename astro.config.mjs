@@ -21,8 +21,14 @@ const mode = values.mode || process.env.NODE_ENV || 'production';
 const { SITE_URL } = loadEnv(mode, process.cwd(), 'SITE_URL');
 const siteUrl = getSiteOrigin(SITE_URL);
 
+const retiredSmsRedirects = {
+  '/integrations/pochi-la-biashara-sync': '/docs/pochi-android-bridge',
+  '/features/android-sms-bridge': '/docs/pochi-android-bridge',
+};
+
 export default defineConfig({
   site: siteUrl,
+  redirects: retiredSmsRedirects,
   integrations: [
     react(),
     mdx(),
@@ -30,6 +36,8 @@ export default defineConfig({
     sitemap({
       filter: (page) => {
         const { features } = siteConfig;
+        const route = new URL(page).pathname.replace(/\/$/, '');
+        if (Object.hasOwn(retiredSmsRedirects, route)) return false;
 
         // Strictly exclude internal administration, error, and preview routes
         if (page.includes('/dashboard') || page.includes('/dashboardMain')) return false;

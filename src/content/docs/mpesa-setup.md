@@ -15,14 +15,11 @@ Safaricom M-Pesa powers the vast majority of consumer commerce and retail transa
 
 ---
 
-## 4 Supported Mobile Money Architectures
-
-MarkChat supports four distinct Kenyan payment configurations:
+## Merchant Accounts and Payment Verification
 
 1. **Dedicated Paybill / Buy Goods Till (Daraja API):** Direct Safaricom Daraja API integration for registered businesses with their own shortcode.
 2. **Shared Bank Paybill:** For merchants banking with KCB (522522), Equity Bank (247247), Co-op Bank (400200), or NCBA. MarkChat routes incoming payments by matching customer mobile numbers or invoice account references.
-3. **Pochi la Biashara / Personal M-Pesa Line:** For informal merchants and solopreneurs using Android SMS forwarder synchronization.
-4. **SMS-Only Verification Mode:** For merchants not yet integrated with Daraja; allows manual receipt entry and automated SMS confirmations.
+3. **Pochi la Biashara / Personal M-Pesa Line:** Confirm payments in your provider account before fulfilling orders.
 
 ---
 
@@ -114,5 +111,5 @@ MarkChat permanently eliminates this risk:
 ## Related Documentation
 
 - [Daraja C2B Callbacks & Fraud Prevention](/docs/daraja-c2b-callbacks)
-- [Pochi la Biashara & Till Android Sync](/docs/pochi-android-bridge)
+- [M-Pesa Verification for Pochi and Personal Lines](/docs/pochi-android-bridge)
 - [M-Pesa Daraja & Callback Troubleshooting](/docs/troubleshooting-mpesa)

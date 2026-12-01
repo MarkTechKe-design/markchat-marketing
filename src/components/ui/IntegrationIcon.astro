@@ -5,7 +5,7 @@
  * Provides crisp, high-fidelity brand SVGs for all 18 MarkChat integrations:
  * 1. Safaricom M-Pesa (Daraja C2B & STK)
  * 2. WhatsApp Business (Cloud API & Embedded)
- * 3. Africa's Talking Bulk SMS & BYOC
+ * 3. Bring Your Own SMS Provider
  * 4. Markcopilot AI Assistant
  * 5. Shopify
  * 6. Instagram & Facebook Messenger
@@ -22,6 +22,7 @@
  * 17. Notion
  * 18. Google & Microsoft SSO
  */
+import { Icon } from 'astro-icon/components';
 
 interface Props {
   iconKey?: string;
@@ -96,6 +97,11 @@ const normalizedKey = iconKey.toLowerCase().replace(/[^a-z0-9]/g, '-');
           fill="#FFFFFF"
         />
       </svg>
+    ) : normalizedKey === 'sms' ? (
+      <Icon
+        name="lucide:message-square"
+        class:list={[iconSizes, 'text-amber-600 dark:text-amber-400']}
+      />
     ) : normalizedKey.includes('africa') ||
       normalizedKey.includes('bulk-sms') ||
       (normalizedKey.includes('sms') && !normalizedKey.includes('pochi')) ? (

@@ -1,3 +1,5 @@
+import { normalizeKenyanPhone } from './kenyan-phone.ts';
+import { parseDarajaPayment, type DarajaCheckout } from './daraja-checkout.ts';
 import { safeLocalRedirect, type CustomerStorage } from './customer-session.ts';
 
 type Fetcher = typeof fetch;
@@ -414,12 +416,15 @@ export function registrationPaymentRequired(
   return gates.verification ? 'account_verification' : gates.subscription ? 'subscription' : null;
 }
 
-export type RegistrationCheckout = {
-  reference: string;
-  authorizationUrl: string;
-  amountKesCents: number;
-  currency: 'KES';
-};
+export type RegistrationCheckout =
+  | DarajaCheckout
+  | {
+      provider?: 'paystack';
+      reference: string;
+      authorizationUrl: string;
+      amountKesCents: number;
+      currency: 'KES';
+    };
 
 export function registrationCheckoutUrl(value: unknown): string | null {
   if (
@@ -445,16 +450,29 @@ export function registrationCheckoutUrl(value: unknown): string | null {
   }
 }
 
+/** Omission retains hosted checkout; an invalid supplied M-Pesa number cannot start payment. */
+export function registrationCheckoutPhone(value?: string): string | undefined {
+  if (value === undefined || value.trim() === '') return undefined;
+  const phone = normalizeKenyanPhone(value.trim());
+  if (!phone)
+    throw new RegistrationError(
+      'Enter a valid Kenyan M-Pesa phone number, such as 0712 345 678, or leave the optional phone field empty to use hosted checkout.'
+    );
+  return phone;
+}
+
 export async function startRegistrationCheckout(
   apiUrl: string,
   registration: { registrationId: string; verificationToken?: string },
   purpose: RegistrationPaymentPurpose,
-  fetcher: Fetcher = fetch
+  fetcher: Fetcher = fetch,
+  phone?: string
 ): Promise<RegistrationCheckout> {
   if (!registration.verificationToken)
     throw new RegistrationError(
       'The registration payment authorization expired. Return to registration to resume setup.'
     );
+  const normalizedPhone = registrationCheckoutPhone(phone);
   const route =
     purpose === 'account_verification' ? 'verification-checkout' : 'subscription-checkout';
   const data = await registrationRequest(
@@ -466,11 +484,16 @@ export async function startRegistrationCheckout(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${registration.verificationToken}`,
       },
-      body: JSON.stringify({ paymentMethod: 'mpesa' }),
+      body: JSON.stringify({
+        paymentMethod: 'mpesa',
+        ...(normalizedPhone ? { phone: normalizedPhone } : {}),
+      }),
     },
     fetcher
   );
   const checkout = (data.checkout || data) as JsonRecord;
+  if (checkout.provider === 'daraja')
+    return { ...parseDarajaPayment(checkout, { purpose }), authorizationUrl: null };
   if (
     !registrationCheckoutUrl(checkout.authorizationUrl) ||
     typeof checkout.reference !== 'string' ||

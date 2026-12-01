@@ -1,9 +1,16 @@
+import {
+  darajaPaymentMessage,
+  parseDarajaPayment,
+  type DarajaCheckout,
+  type DarajaPayment,
+} from './daraja-checkout.ts';
 import type { CustomerStorage } from './customer-session.ts';
 import {
   RegistrationError,
   clearPendingRegistrationPayment,
   readPendingRegistrationPayment,
   registrationCheckoutUrl,
+  registrationCheckoutPhone,
   registrationRequest,
   savePendingRegistrationPayment,
   startRegistrationCheckout,
@@ -13,8 +20,15 @@ import {
 } from './registration-client.ts';
 
 type Registration = { registrationId: string; verificationToken?: string };
-type PaymentOptions = { storage?: CustomerStorage; fetcher?: typeof fetch; allowRetry?: boolean };
+type PaymentOptions = {
+  storage?: CustomerStorage;
+  fetcher?: typeof fetch;
+  allowRetry?: boolean;
+  phone?: string;
+};
 type Payment = {
+  provider?: 'daraja' | 'paystack';
+  stkStatus?: DarajaPayment['stkStatus'];
   reference: string;
   status: 'pending' | 'success' | 'failed' | 'abandoned';
   purpose: RegistrationPaymentPurpose;
@@ -23,10 +37,11 @@ type Payment = {
   retryAllowed: boolean;
   authorizationUrl: string | null;
   requiresReconciliation: boolean;
-  reconciliationReason?: string;
+  reconciliationReason?: string | null;
 };
 export type RegistrationPaymentProgress =
   | { kind: 'none' }
+  | { kind: 'stk'; checkout: DarajaCheckout; payment: DarajaPayment & { authorizationUrl: null } }
   | { kind: 'checkout'; checkout: RegistrationCheckout; payment: Payment }
   | { kind: 'retry'; payment: Payment }
   | { kind: 'connection_retry'; payment?: Payment }
@@ -78,6 +93,16 @@ function validatePayment(
   purpose: RegistrationPaymentPurpose,
   expected?: PendingRegistrationPayment | null
 ): Payment {
+  if (data.provider === 'daraja')
+    return {
+      ...parseDarajaPayment(data, {
+        purpose,
+        ...(expected
+          ? { reference: expected.reference, amountKesCents: expected.amountKesCents }
+          : {}),
+      }),
+      authorizationUrl: null,
+    };
   const retryAllowed = data.status === 'failed' || data.status === 'abandoned';
   const hasUrl = typeof data.authorizationUrl === 'string';
   if (
@@ -215,6 +240,7 @@ export async function getRegistrationPaymentProgress(
     storage
   );
   if (intent && payment.reference !== intent.previousReference) storage?.removeItem(INTENT_KEY);
+  if (payment.provider === 'daraja') return registrationDarajaProgress(parseDarajaPayment(payment));
   if (payment.retryAllowed) return { kind: 'retry', payment };
   if (payment.status === 'pending' && payment.authorizationUrl) {
     return {
@@ -253,10 +279,13 @@ export async function prepareRegistrationPayment(
   });
   if (
     progress.kind === 'checkout' ||
+    progress.kind === 'stk' ||
     progress.kind === 'waiting' ||
     (progress.kind !== 'none' && !options.allowRetry)
   )
     return progress;
+  // Validate only a new attempt. Recovery ignores changed phone input and cannot charge again.
+  const phone = registrationCheckoutPhone(options.phone);
   if (!storage)
     throw new RegistrationError('Enable browser session storage before continuing to payment.');
   const previousReference = 'payment' in progress ? progress.payment?.reference || null : null;
@@ -280,7 +309,13 @@ export async function prepareRegistrationPayment(
     pending.purpose === purpose
   )
     clearPendingRegistrationPayment(storage);
-  const checkout = await startRegistrationCheckout(apiUrl, registration, purpose, options.fetcher);
+  const checkout = await startRegistrationCheckout(
+    apiUrl,
+    registration,
+    purpose,
+    options.fetcher,
+    phone
+  );
   savePendingRegistrationPayment(
     {
       registrationId: registration.registrationId,
@@ -291,6 +326,7 @@ export async function prepareRegistrationPayment(
     storage
   );
   storage.removeItem(INTENT_KEY);
+  if (checkout.provider === 'daraja') return registrationDarajaProgress(checkout);
   return {
     kind: 'checkout',
     checkout,
@@ -302,4 +338,12 @@ export async function prepareRegistrationPayment(
       requiresReconciliation: false,
     },
   };
+}
+
+/** Native pending, terminal, and reconciliation states retain the original attempt. */
+export function registrationDarajaProgress(value: DarajaPayment): RegistrationPaymentProgress {
+  const payment = { ...parseDarajaPayment(value), authorizationUrl: null };
+  if (payment.retryAllowed) return { kind: 'retry', payment };
+  if (payment.status === 'pending') return { kind: 'stk', checkout: payment, payment };
+  return { kind: 'waiting', payment, message: darajaPaymentMessage(payment).message };
 }

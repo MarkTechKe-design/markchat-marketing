@@ -1,3 +1,4 @@
+import { hasLegacySmsOffer, hasUnsupportedSmsProviderClaim } from '../sms-product-policy.ts';
 import type { EdgeEnv } from './edge-security.ts';
 import { trustedHttpsBase, safeText } from './edge-security.ts';
 
@@ -19,7 +20,12 @@ const UNVERIFIED =
   /\b(?:escrow|guaranteed?|certified|SLA|99\.4%|\+40%|4x faster|72.hour free trial)\b/i;
 const safeClaim = (value: unknown, cap: number): string | null => {
   const text = safeText(value, cap);
-  return text && !UNVERIFIED.test(text) ? text : null;
+  return text &&
+    !UNVERIFIED.test(text) &&
+    !hasLegacySmsOffer(text) &&
+    !hasUnsupportedSmsProviderClaim(text)
+    ? text
+    : null;
 };
 async function getJson(base: URL | null, endpoint: string, token?: string): Promise<unknown> {
   if (!base) return null;
@@ -108,7 +114,30 @@ export async function fetchPublishedMarketingTruth(env: EdgeEnv): Promise<Publis
     authoritative: publishedPlans.length > 0 || features.length > 0,
   };
 }
+const paymentGuide =
+  'M-Pesa STK Push and Paybill/Till verification require merchant authorization and provider setup. Payments settle to the merchant’s own Safaricom or payment-provider account; MarkChat does not hold or escrow funds. Ask our team which integrations are currently available for your business.';
+
+export function smsProductGuide(question: string): string | null {
+  const q = question.toLowerCase();
+  if (
+    /\bsms\b/.test(q) &&
+    /\b(?:confirmation|receipt|screenshots?|verif(?:y|ication))\b/.test(q) &&
+    /pochi|paybill|till|daraja|stk|m[ -]?pesa|payments?/.test(q)
+  ) {
+    return paymentGuide;
+  }
+  if (/africa[’'ʼ]s talking/.test(q)) {
+    return 'Africa’s Talking is unavailable as a native SMS provider in MarkChat Core V1. Choose an SMS provider offered in your workspace, such as Twilio or Bandwidth. See https://markchat.co.ke/docs/sms-gateway for setup.';
+  }
+  if (/\bsms\b|\bsender id\b|\bbring your own (?:carrier|provider)\b/.test(q)) {
+    return 'SMS in MarkChat Core uses your own account with a provider offered in your workspace. Connect your account credentials and approved sender in an SMS inbox. You pay your SMS provider directly. See https://markchat.co.ke/docs/sms-gateway for setup.';
+  }
+  return null;
+}
+
 export function productGuide(question: string, truth: PublishedTruth): string {
+  const smsGuide = smsProductGuide(question);
+  if (smsGuide) return smsGuide;
   const q = question.toLowerCase();
   if (/price|plan|cost|kes|subscription|billing/.test(q)) {
     if (truth.plans.length === 0) {
@@ -129,11 +158,9 @@ export function productGuide(question: string, truth: PublishedTruth): string {
     );
   }
   if (/pochi|paybill|till|daraja|stk|m.pesa|payment/.test(q)) {
-    return 'M-Pesa STK Push and Paybill/Till verification require merchant authorization and provider setup. Payments settle to the merchant’s own Safaricom or payment-provider account; MarkChat does not hold or escrow funds. Ask our team which integrations are currently available for your business.';
+    return paymentGuide;
   }
-  if (/sms|africa.s talking|sender id/.test(q)) {
-    return 'Bulk SMS and Africa’s Talking carrier services are separate from MarkChat Core subscriptions. Setup, sender approval, and carrier billing must be confirmed separately. Contact hello@markchat.co.ke for options.';
-  }
+
   if (/demo|book|call|contact|sales/.test(q)) {
     return 'You can request a tailored demonstration at https://markchat.co.ke/demo or leave your details here. We will confirm availability and next steps by email.';
   }

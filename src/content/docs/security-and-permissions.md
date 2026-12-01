@@ -97,7 +97,7 @@ To maximize your workspace security:
 - [ ] Ensure all administrators use strong, unique passwords and maintain individual logins (never share a single admin login).
 - [ ] Verify that departed staff members are immediately removed from **Settings > Agents**.
 - [ ] Restrict website widget execution to verified production URLs using the **Allowed Domains** setting.
-- [ ] Periodically rotate Safaricom Daraja Online Passkeys and Africa's Talking API keys.
+- [ ] Periodically rotate Safaricom Daraja Online Passkeys and SMS provider credentials.
 
 ---
 

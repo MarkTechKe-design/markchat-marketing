@@ -132,7 +132,7 @@ test('3. CMS Legal Policy Data Integrity & DPA 2019 Alignment', async (t) => {
     assert.match(privacy.content, /Data Controller/i);
     assert.match(privacy.content, /Data Processor/i);
     assert.match(privacy.content, /Safaricom/i);
-    assert.match(privacy.content, /Africa’s Talking/i);
+    assert.match(privacy.content, /own supported provider account for SMS delivery/i);
     assert.match(privacy.content, /privacy@markchat\.co\.ke/i);
   });
 });

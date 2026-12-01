@@ -7,11 +7,11 @@ const { compact = false } = Astro.props;
 const samples = [
   {
     id: 'send',
-    label: 'Send SMS · example contract',
+    label: 'Send SMS · provider request example',
     method: 'POST',
-    path: '/api/v1/messages/send',
+    path: '/example/messages',
   },
-  { id: 'quote', label: 'Quote segments · proposed', method: 'POST', path: '/api/sms-quote' },
+  { id: 'quote', label: 'Estimate segments · example', method: 'POST', path: '/example/segments' },
   { id: 'verify', label: 'Validate webhook · pattern', method: 'POST', path: '/webhooks/provider' },
 ];
 ---
@@ -78,11 +78,11 @@ const samples = [
               data-playground-method
               class="text-xs text-primary font-mono bg-primary/10 rounded-md px-2 py-1">POST</span
             ><code data-playground-path class="text-sm text-text font-semibold break-all"
-              >/api/v1/messages/send</code
+              >/example/messages</code
             >
           </div>
           <p data-playground-description class="text-sm text-text-muted leading-relaxed mt-5">
-            Preview sending a message through a separately authenticated SMS service.
+            Preview how an SMS provider request could be structured.
           </p>
           <div class="border-t border-border mt-6 pt-6 text-sm text-text-muted space-y-3">
             <p class="flex items-start gap-2">
@@ -192,26 +192,26 @@ const samples = [
     { path: string; description: string; snippets: Record<Language, string> }
   > = {
     send: {
-      path: '/api/v1/messages/send',
+      path: '/example/messages',
       description:
-        'Proposed SMS dispatch contract. Requires a verified service URL, sender authorization, sufficient credits, recipient consent and idempotency handling.',
+        'Illustrative provider dispatch request. Consult your provider for the actual URL, credentials, sender approval, and request format.',
       snippets: {
-        curl: `# Contract illustration; replace URL after API review
-curl -X POST "$MARKCHAT_SMS_API_URL/api/v1/messages/send" \\
-  -H "Authorization: Bearer $MARKCHAT_SMS_TOKEN" \\
+        curl: `# Contract illustration; use your provider’s documented endpoint
+curl -X POST "$SMS_PROVIDER_API_URL/example/messages" \\
+  -H "Authorization: Bearer $SMS_PROVIDER_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{"to":"+2547XXXXXXXX","senderId":"APPROVED_ID","message":"Habari! Your order is ready."}'`,
         node: `// Example structure only; not a confirmed live API
-const response = await fetch(process.env.MARKCHAT_SMS_API_URL + '/api/v1/messages/send', {
+const response = await fetch(process.env.SMS_PROVIDER_API_URL + '/example/messages', {
   method: 'POST',
-  headers: { Authorization: 'Bearer ' + process.env.MARKCHAT_SMS_TOKEN, 'Content-Type': 'application/json' },
+  headers: { Authorization: 'Bearer ' + process.env.SMS_PROVIDER_TOKEN, 'Content-Type': 'application/json' },
   body: JSON.stringify({ to: '+2547XXXXXXXX', senderId: 'APPROVED_ID', message: 'Habari! Your order is ready.' })
 });
 if (!response.ok) throw new Error('SMS request rejected');`,
         php: `<?php
-// Laravel illustration; confirm server fields with SMS team.
-$response = Http::withToken(config('services.markchat_sms.token'))
-    ->post(config('services.markchat_sms.url').'/api/v1/messages/send', [
+// Laravel illustration; confirm the fields with your provider.
+$response = Http::withToken(config('services.sms_provider.token'))
+    ->post(config('services.sms_provider.url').'/example/messages', [
         'to' => '+2547XXXXXXXX',
         'senderId' => 'APPROVED_ID',
         'message' => 'Habari! Your order is ready.'
@@ -220,39 +220,39 @@ $response->throw();`,
         python: `# Python example; not a verified production contract
 import os, requests
 response = requests.post(
-    os.environ["MARKCHAT_SMS_API_URL"] + "/api/v1/messages/send",
-    headers={"Authorization": "Bearer " + os.environ["MARKCHAT_SMS_TOKEN"]},
+    os.environ["SMS_PROVIDER_API_URL"] + "/example/messages",
+    headers={"Authorization": "Bearer " + os.environ["SMS_PROVIDER_TOKEN"]},
     json={"to": "+2547XXXXXXXX", "senderId": "APPROVED_ID", "message": "Habari! Your order is ready."},
     timeout=10)
 response.raise_for_status()`,
       },
     },
     quote: {
-      path: '/api/sms-quote',
+      path: '/example/segments',
       description:
-        'Proposed server-side segment quote. Message, route, encoding, sender approval and actual negotiated prices must be checked before charging.',
+        'Illustrative segment-count request. Check how your provider counts segments before planning usage.',
       snippets: {
         curl: `# Proposed endpoint, not a deployed contract
-curl -X POST "$MARKCHAT_SMS_API_URL/api/sms-quote" \\
-  -H "Authorization: Bearer $MARKCHAT_SMS_TOKEN" \\
+curl -X POST "$SMS_PROVIDER_API_URL/example/segments" \\
+  -H "Authorization: Bearer $SMS_PROVIDER_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{"message":"Habari!","recipients":1000,"route":"promotional"}'`,
         node: `const request = { message: 'Habari!', recipients: 1000, route: 'promotional' };
-const response = await fetch(process.env.MARKCHAT_SMS_API_URL + '/api/sms-quote', {
-  method: 'POST', headers: { Authorization: 'Bearer ' + process.env.MARKCHAT_SMS_TOKEN, 'Content-Type': 'application/json' },
+const response = await fetch(process.env.SMS_PROVIDER_API_URL + '/example/segments', {
+  method: 'POST', headers: { Authorization: 'Bearer ' + process.env.SMS_PROVIDER_TOKEN, 'Content-Type': 'application/json' },
   body: JSON.stringify(request)
 });
 if (!response.ok) throw new Error('Quote unavailable');`,
         php: `<?php
-$quote = Http::withToken(config('services.markchat_sms.token'))
-    ->post(config('services.markchat_sms.url').'/api/sms-quote', [
+$quote = Http::withToken(config('services.sms_provider.token'))
+    ->post(config('services.sms_provider.url').'/example/segments', [
         'message' => 'Habari!', 'recipients' => 1000, 'route' => 'promotional',
     ]);
 $quote->throw();`,
         python: `import os, requests
 quote = requests.post(
-    os.environ["MARKCHAT_SMS_API_URL"] + "/api/sms-quote",
-    headers={"Authorization": "Bearer " + os.environ["MARKCHAT_SMS_TOKEN"]},
+    os.environ["SMS_PROVIDER_API_URL"] + "/example/segments",
+    headers={"Authorization": "Bearer " + os.environ["SMS_PROVIDER_TOKEN"]},
     json={"message": "Habari!", "recipients": 1000, "route": "promotional"},
     timeout=10)
 quote.raise_for_status()`,
@@ -422,13 +422,7 @@ if not hmac.compare_digest(digest, signature_hex):
                   recipients,
                   encoding: segments.encoding,
                   segmentsPerRecipient: segments.segments,
-                  billableSegments: units,
-                  wallet: {
-                    currency: 'KES',
-                    exampleRatePerSegment: 1,
-                    simulatedDeduction: Number((units * 1).toFixed(2)),
-                    actuallyDeducted: 0,
-                  },
+                  estimatedSegments: units,
                   delivery: { state: 'preview_only', carrierAccepted: false },
                   webhookSignature: {
                     algorithm: 'HMAC-SHA256',

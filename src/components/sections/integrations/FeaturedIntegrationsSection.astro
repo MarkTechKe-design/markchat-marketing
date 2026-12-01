@@ -4,7 +4,7 @@
  *
  * Provides prominent, tailored showcases for:
  * 1. WhatsApp Business Cloud API
- * 2. Africa's Talking Bulk SMS (BYOC)
+ * 2. Bring Your Own SMS Provider
  * 3. Safaricom M-Pesa Daraja
  * 4. Website Live Chat & Help Center
  * 5. Developer REST APIs & Webhooks
@@ -35,22 +35,22 @@ const featuredList = [
   },
   {
     slug: 'africas-talking-bulk-sms',
-    name: 'Bulk SMS & Two-Way Messaging (Africa’s Talking)',
-    iconKey: 'africas-talking',
-    badge: 'BYOC Direct Carrier Model',
+    name: 'Bring Your Own SMS Provider',
+    iconKey: 'sms',
+    badge: 'Bring Your Own SMS Provider',
     eyebrow: 'Telecommunications & Carrier Routing',
     description:
-      'Bring Your Own Carrier (BYOC) with Africa’s Talking. Connect your existing API credentials to send high-priority transactional notifications, dispatch updates, and run two-way SMS conversations with zero platform markup.',
+      'Connect your own supported SMS provider account to an inbox in MarkChat Core. Use the sender and routes approved by your provider.',
     highlights: [
-      'Bring Your Own Carrier (BYOC): pay carrier rates directly to Africa’s Talking with 0% MarkChat markup',
+      'Pay your SMS provider directly for messaging',
       'Custom registered Alphanumeric Sender IDs (e.g. YOURBIZ) for verified recipient trust',
-      'Two-way SMS messaging: inbound customer replies route directly into your central team inbox',
+      'Handle replies in your team inbox when your provider route supports inbound SMS',
       'Automated dispatch alerts, order receipts, and abandoned checkout nudges at scale',
     ],
     requirements:
-      'Africa’s Talking account with active API username and API key (or use built-in prepaid SMS bundles).',
+      'An account you own with a supported SMS provider, your provider credentials, and an approved sender.',
     ctaText: 'View SMS Gateway Guide',
-    ctaHref: '/integrations/africas-talking-bulk-sms',
+    ctaHref: '/docs/sms-gateway',
     accentColor: 'amber',
   },
   {
@@ -65,7 +65,7 @@ const featuredList = [
       'Sub-10 second in-chat checkout: buyers enter their PIN without switching apps or copying Till numbers',
       'Cryptographic TransID Verification: prevents counterfeit screenshot and duplicate transaction replay fraud',
       'Automated branded digital receipts dispatched via WhatsApp and SMS immediately upon payment',
-      'Supports Dedicated Paybills, Buy Goods Tills, Shared Bank Paybills, and Pochi la Biashara',
+      'Supports eligible Daraja Paybills and Buy Goods Tills',
     ],
     requirements:
       'Safaricom Daraja Developer Consumer Key, Consumer Secret, and Business Shortcode (Paybill or Buy Goods Till).',

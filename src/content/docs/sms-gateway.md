@@ -1,45 +1,33 @@
 ---
-title: "MarkChat SMS Studio — Prepaid Credits & Sender IDs"
-description: "Learn how separate prepaid SMS credits, approved Kenyan sender identities and carrier routing work in MarkChat SMS Studio."
+title: "Connect Your SMS Provider to MarkChat Core"
+description: "Set up an SMS inbox in MarkChat Core with your own supported provider account, credentials, and approved sender."
 order: 9
 category: "Channels"
 section: "Messaging Channels"
 icon: "lucide:message-square"
 draft: false
-tags: ["sms", "africas-talking", "sender-id", "prepaid", "kenya", "compliance"]
-lastUpdated: "2026-11-24"
+tags: ["sms", "sender-id", "byoc", "kenya"]
+lastUpdated: "2026-11-30"
 difficulty: "Beginner"
 ---
 
-MarkChat SMS Studio is an **independent prepaid SMS service**, separate from recurring MarkChat Core workspace subscriptions. Choosing a Core plan **does not** automatically issue SMS credits, approve a branded Sender ID, or provision a carrier account.
+MarkChat Core uses a Bring Your Own Carrier (BYOC) model for SMS. You connect a supported provider account your business owns and pay your SMS provider directly for messaging. Your MarkChat subscription covers the Core workspace.
 
-## What is available in the SMS application
+## Before you start
 
-- A Kenyan SMS credit wallet showing issued, reserved, available and consumed credit units.
-- KES-priced package selection when the authoritative SMS package catalog and payment checkout are enabled by the service operator.
-- M-Pesa STK Push and Paystack payment paths, gated until provider testing, reconciliation and launch approval are complete.
-- Sender ID applications and Super Admin review; requests begin **pending**.
-- CSV contacts, message segmentation preview and STOP/suppression handling through separately configured application workflows.
+- Check which providers are offered under **Settings → Inboxes → Add Inbox → SMS**. Check whether your workspace offers Twilio or Bandwidth.
+- Get the requested API credentials, such as an API key or auth token, and a phone number or Sender ID that your provider has approved for your route.
+- Ask your provider about rates, message segments, permitted sending windows, and opt-out requirements. If you need replies, confirm that your sender and route support inbound SMS.
 
-**No fixed per-SMS price or complimentary credit allocation is promised.** The payable KES price, package sizes and actual provider availability must come from the live SMS package catalog. Carrier cost may depend on message encoding and segment count.
+## Set up the SMS inbox
 
-## Branded Sender ID application
+1. Sign in to MarkChat Core as a workspace administrator. Open **Settings → Inboxes → Add Inbox** and choose **SMS**.
+2. Select your provider and enter the requested account credentials and sender. Keep your credentials private.
+3. Assign the agents who should manage the SMS inbox.
+4. If your provider requires an inbound webhook, configure the callback with the provider. Send a test message to a recipient who has agreed to receive it. If your route supports replies, check that a reply appears in the inbox.
 
-Within an authenticated SMS Studio workspace, visit **Sender IDs** and select your intended route. Upload a Business Registration/CR12 document and a signed authorization letter through the protected document flow. Only PDF, PNG and JPEG are accepted, up to **10 MB per file**. A Super Admin must verify ownership and the actual carrier registration before approving the sender.
+## Check delivery and charges
 
-- **Promotional:** allowed only **07:00 inclusive to 19:00 exclusive**, Africa/Nairobi time.
-- **Transactional:** eligible to dispatch around the clock **only after approval**; consent, suppression, credit and provider controls still apply.
+Review delivery status and usage in your provider account. If a test fails, check that the credentials match the account, the sender is approved for the route, and the destination uses international format, such as `+254` for Kenya. Provider acceptance and handset delivery are separate statuses.
 
-Registration and an uploaded letter never guarantee telco approval.
-
-## Credits and delivery status
-
-Credit issuance requires independently verified settlement. MarkChat SMS reserves credit units before accepted dispatch, settles them after carrier acceptance according to its reconciliation contract and does not blindly resend unknown outcomes. Carrier acceptance is **not** proof of recipient delivery.
-
-The SMS service's trusted failed-DLR refund and optional timeout-based reimbursement are distinct: the latter is disabled by default and requires explicit platform policy approval. Always review the wallet and delivery status rather than inferring that a sent message has reached the handset.
-
-## MarkChat Core integration status
-
-The Marketing Website and Control Panel support separate plans, registration and optional signed SMS Studio handoff. **Omnichannel Core federation is deferred** until the Core integration is explicitly approved. Do not assume that purchasing SMS credits creates a WhatsApp, Instagram or MarkChat Core inbox.
-
-To begin, review [Core workspace plans](/pricing) and complete registration; SMS Studio eligibility and access are handled through the Control Panel. For current availability, contact [MarkChat support](/contact).
+For help with the Core inbox, [contact MarkChat support](/contact). For sender approval, charges, or route troubleshooting, contact your SMS provider.

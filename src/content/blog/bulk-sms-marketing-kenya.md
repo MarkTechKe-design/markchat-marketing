@@ -1,29 +1,24 @@
 ---
-title: "High-ROI Bulk SMS Marketing in Kenya: Carrier Routing vs Bring Your Own Carrier (BYOC)"
-description: "How to maximize Kenyan SMS open rates using Africa’s Talking gateways, prepaid bundles, and zero-markup BYOC sender IDs."
-excerpt: "How to maximize Kenyan SMS open rates using Africa’s Talking gateways, prepaid bundles, and zero-markup BYOC sender IDs."
+title: "How to Connect Your Own SMS Provider in MarkChat Core"
+description: "Set up your own supported SMS provider account and approved sender for SMS in MarkChat Core."
+excerpt: "Set up your own supported SMS provider account and approved sender for SMS in MarkChat Core."
 publishedDate: 2026-11-08
 author: "Brian Kiprop"
 category: "Telco & SMS"
 coverImage: "/images/blog/deployment-workflow.webp"
 image: "/images/blog/deployment-workflow.webp"
-tags: ["Bulk SMS", "Africa’s Talking", "BYOC", "Retention"]
+tags: ["Bulk SMS", "SMS provider", "BYOC"]
 draft: false
 ---
 
-While messaging apps dominate peer-to-peer conversations, Bulk SMS remains the gold standard for transactional delivery in Kenya. With over 98% open rates within 3 minutes, transactional SMS reaches every Safaricom and Airtel subscriber, even when mobile data is turned off.
+SMS can give customers timely updates such as a pickup notice or a delivery confirmation. In MarkChat Core, SMS uses an account you own with a provider offered in your workspace. Your business pays the provider directly for messaging.
 
-## Two Flexible Ways to Run Bulk SMS on MarkChat
+## Prepare your provider account
 
-### 1. Managed Prepaid Bundles
-Ideal for growing merchants who want instant setup without negotiating telco carrier contracts.
-- Start with 50 free trial SMS credits on signup.
-- Top up anytime via instant M-Pesa STK push.
-- Benefit from MarkChat’s pre-warmed carrier routes and automatic delivery retry logic.
+Confirm that your provider has approved your sender and enabled the route for your intended message type. Ask which routes accept replies, how the provider measures SMS segments, and what consent and opt-out rules apply to your account.
 
-### 2. Bring Your Own Carrier (BYOC)
-Ideal for established retail chains, clinics, and enterprises with custom negotiated rates:
-- Plug in your own Africa’s Talking API Key and Username.
-- Use your legally registered alphanumeric Sender ID (e.g. `YOURBRAND`).
-- Enjoy 0% platform markup on all SMS messages sent.
+## Connect and test in Core
 
+Add an SMS inbox to your MarkChat Core workspace using the account credentials and sender requested for your provider. Start with a test message to a consenting recipient. Check delivery in your provider account and verify that replies arrive in Core if your route supports them.
+
+Use the [BYO SMS setup guide](/docs/sms-gateway) to configure your inbox and troubleshoot the first send.

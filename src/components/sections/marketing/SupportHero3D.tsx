@@ -21,7 +21,7 @@ export interface SupportHero3DProps {
 
 export const SupportHero3D: React.FC<SupportHero3DProps> = ({
   title = 'Turn Every Customer Chat into an Instant M-Pesa Sale',
-  subtitle = 'Unify WhatsApp Business Cloud, Africa’s Talking Bulk SMS, Instagram DMs, and Facebook Messenger into one shared inbox. Trigger in-chat /stk PIN prompts and auto-verify Safaricom payments in seconds.',
+  subtitle = 'Unify WhatsApp Business Cloud, bring-your-own SMS, Instagram DMs, and Facebook Messenger into one shared inbox. Trigger in-chat /stk PIN prompts and auto-verify Safaricom payments in seconds.',
   badge = 'Kenyan Commerce & In-Chat M-Pesa Engine',
   primaryCTA = {
     label: 'Get Started with MarkChat',
@@ -406,7 +406,7 @@ export const SupportHero3D: React.FC<SupportHero3DProps> = ({
               </motion.div>
 
               {/* ------------------------------------------------------------- */}
-              {/* 6. AFRICA’S TALKING BULK SMS (Bottom-Left)                    */}
+              {/* 6. BRING-YOUR-OWN SMS (Bottom-Left)                    */}
               {/* ------------------------------------------------------------- */}
               <motion.div
                 animate={{

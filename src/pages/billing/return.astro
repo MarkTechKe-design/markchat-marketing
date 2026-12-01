@@ -269,7 +269,16 @@ const steps = [
     readCustomerSession,
     safeSsoRedirect,
   } from '@/lib/customer-session';
-  import { fetchBillingSubscription, prepareWorkspaceLaunch } from '@/lib/billing-client';
+  import {
+    fetchBillingSubscription,
+    prepareWorkspaceLaunch,
+    fetchDarajaPaymentStatus,
+  } from '@/lib/billing-client';
+  import {
+    parseDarajaPayment,
+    darajaPaymentMessage,
+    type DarajaPayment,
+  } from '@/lib/daraja-checkout';
   import { clearBillingCheckoutIntent } from '@/lib/billing-checkout-intent';
   import {
     billingLoginDestination,
@@ -291,6 +300,7 @@ const steps = [
   } from '@/lib/registration-client';
   import {
     getRegistrationPaymentProgress,
+    registrationDarajaProgress,
     prepareRegistrationPayment,
     recoverRegistrationPaymentReference,
     type RegistrationPaymentProgress,
@@ -433,6 +443,17 @@ const steps = [
     progress: RegistrationPaymentProgress,
     purpose: RegistrationPaymentPurpose
   ) {
+    if (
+      'payment' in progress &&
+      progress.payment?.provider === 'daraja' &&
+      progress.payment.requiresReconciliation &&
+      ['failed', 'abandoned'].includes(progress.payment.status)
+    ) {
+      const copy = darajaPaymentMessage(parseDarajaPayment(progress.payment));
+      showPending(`Reference ${progress.payment.reference}. ${copy.message}`);
+      if (pendingTitle) pendingTitle.textContent = copy.title;
+      return;
+    }
     if ('payment' in progress && progress.payment?.status === 'success') {
       setSteps(true, false);
       receivedPaymentNeedsReconciliation = progress.payment.requiresReconciliation;
@@ -455,13 +476,24 @@ const steps = [
     let label: string;
     nextPayment = purpose;
     nextAction = 'continue';
+    if (progress.kind === 'stk') {
+      const copy = darajaPaymentMessage(progress.payment);
+      showPending(copy.message);
+      if (pendingTitle) pendingTitle.textContent = copy.title;
+      return;
+    }
     if (progress.kind === 'waiting') {
       showPending(progress.message);
       return;
     }
     if (progress.kind === 'retry') {
       message =
-        'The provider confirmed that the earlier payment failed or was abandoned. You can retry the payment to continue workspace setup.';
+        progress.payment.provider === 'daraja'
+          ? (() => {
+              const copy = darajaPaymentMessage(parseDarajaPayment(progress.payment));
+              return copy.title + '. ' + copy.message;
+            })()
+          : 'The provider confirmed that the earlier payment failed or was abandoned. You can retry the payment to continue workspace setup.';
       label = 'Retry payment';
       nextAction = 'retry';
     } else if (progress.kind === 'connection_retry') {
@@ -525,6 +557,23 @@ const steps = [
             registration,
             pending.purpose
           );
+          if (recordedProgress.kind === 'stk') {
+            const native = await fetchDarajaPaymentStatus(apiUrl, recordedProgress.payment, {
+              registrationId: registration.registrationId,
+              verificationToken: registration.verificationToken || '',
+            });
+            recordedProgress = registrationDarajaProgress(native);
+            if (recordedProgress.kind === 'stk')
+              showPaymentProgress(recordedProgress, pending.purpose);
+          }
+          if (
+            'payment' in recordedProgress &&
+            recordedProgress.payment?.requiresReconciliation &&
+            recordedProgress.payment.status !== 'pending'
+          ) {
+            showPaymentProgress(recordedProgress, pending.purpose);
+            return;
+          }
           if ('payment' in recordedProgress && recordedProgress.payment?.status === 'success') {
             receivedPaymentNeedsReconciliation = recordedProgress.payment.requiresReconciliation;
             receiptReconciliationReason = recordedProgress.payment.reconciliationReason || null;
@@ -571,6 +620,10 @@ const steps = [
               : await getRegistrationPaymentProgress(apiUrl, registration, required);
           lastProgress = progress;
           lastRequired = required;
+          if (progress.kind === 'stk') {
+            pending = readPendingRegistrationPayment();
+            showPaymentProgress(progress, required);
+          }
           if (
             progress.kind === 'retry' ||
             progress.kind === 'connection_retry' ||
@@ -685,8 +738,12 @@ const steps = [
       const progress = await prepareRegistrationPayment(apiUrl, registration, required, {
         allowRetry: nextAction === 'retry',
       });
-      if (progress.kind === 'checkout') window.location.assign(progress.checkout.authorizationUrl);
-      else showPaymentProgress(progress, required);
+      if (progress.kind === 'stk') {
+        pending = readPendingRegistrationPayment();
+        await runStatusCheck();
+      } else if (progress.kind === 'checkout' && progress.checkout.authorizationUrl) {
+        window.location.assign(progress.checkout.authorizationUrl);
+      } else showPaymentProgress(progress, required);
     } catch (error) {
       showPending(
         error instanceof Error ? error.message : 'Checkout could not be prepared. Please retry.'
@@ -705,7 +762,9 @@ const steps = [
       return;
     }
     let paymentConfirmed = false;
-    for (let attempt = 0; attempt < 20; attempt++) {
+    let nativePayment: DarajaPayment | null = null;
+    const deadline = Date.now() + 65000;
+    for (let attempt = 0; attempt < 20 && Date.now() < deadline; attempt++) {
       try {
         const body = await registrationRequest(
           apiUrl,
@@ -715,6 +774,15 @@ const steps = [
         const tx = body.transaction as Record<string, unknown> | undefined;
         // The helper rejects receipts for a different reference or payment purpose.
         let progress = subscriptionSettlement(tx, reference!);
+        nativePayment =
+          tx?.provider === 'daraja'
+            ? parseDarajaPayment(tx, { reference: reference!, purpose: 'subscription' })
+            : null;
+        if (nativePayment?.status === 'pending') {
+          const copy = darajaPaymentMessage(nativePayment);
+          showPending(copy.message);
+          if (pendingTitle) pendingTitle.textContent = copy.title;
+        }
         const wasReconciling = receivedPaymentNeedsReconciliation;
         receivedPaymentNeedsReconciliation =
           progress.paymentVerified && progress.requiresReconciliation;
@@ -722,10 +790,23 @@ const steps = [
         if (wasReconciling && !receivedPaymentNeedsReconciliation) reveal('verifying');
         paymentConfirmed = progress.paymentVerified;
         setSteps(progress.paymentVerified, progress.entitlementsSynced);
+        if (
+          nativePayment?.requiresReconciliation &&
+          !progress.paymentVerified &&
+          nativePayment.status !== 'pending'
+        ) {
+          const copy = darajaPaymentMessage(nativePayment);
+          showPending(`Reference ${nativePayment.reference}. ${copy.message}`);
+          if (pendingTitle) pendingTitle.textContent = copy.title;
+          return;
+        }
         if (progress.failed) {
           clearBillingCheckoutIntent(progress.reference);
+          const copy = nativePayment ? darajaPaymentMessage(nativePayment) : null;
           showFailed(
-            'The provider confirmed that this payment failed or was abandoned. No subscription activation was confirmed.'
+            copy
+              ? copy.title + '. ' + copy.message
+              : 'The provider confirmed that this payment failed or was abandoned. No subscription activation was confirmed.'
           );
           return;
         }
@@ -790,18 +871,20 @@ const steps = [
       return;
     }
     showPending(
-      paymentConfirmed
-        ? 'Your payment is confirmed. Workspace synchronization is still processing. Check again before making any new payment.'
-        : 'Payment confirmation is taking longer than expected. Do not pay twice; check this reference again.'
+      nativePayment?.status === 'pending'
+        ? darajaPaymentMessage(nativePayment, true).message
+        : paymentConfirmed
+          ? 'Your payment is confirmed. Workspace synchronization is still processing. Check again before making any new payment.'
+          : 'Payment confirmation is taking longer than expected. Do not pay twice; check this reference again.'
     );
   }
 
-  retryStatus.addEventListener('click', async () => {
+  async function runStatusCheck() {
     if (checking) return;
     checking = true;
     retryStatus.disabled = true;
     try {
-      if (registration || verifiedRegistrationToken) await checkRegistration();
+      if (pending || registration || verifiedRegistrationToken) await checkRegistration();
       else if (completedRegistrationId) {
         const token = readCustomerSession();
         if (token) await finishRegistration(token);
@@ -814,7 +897,8 @@ const steps = [
       checking = false;
       retryStatus.disabled = false;
     }
-  });
+  }
+  retryStatus.addEventListener('click', () => void runStatusCheck());
 
   launchBtn.addEventListener('click', async (event) => {
     event.preventDefault();
@@ -846,9 +930,9 @@ const steps = [
       showFailed(
         'This payment reference does not match your workspace setup. Return to registration to continue securely.'
       );
-    else void checkRegistration();
+    else void runStatusCheck();
   } else if (registration) {
-    void checkRegistration();
+    void runStatusCheck();
   } else if (completedRegistrationId) {
     const token = readCustomerSession();
     if (token) void finishRegistration(token);
@@ -857,7 +941,7 @@ const steps = [
         billingLoginDestination(window.location.pathname + window.location.search)
       );
   } else if (reference) {
-    void checkSubscriptionReceipt();
+    void runStatusCheck();
   } else {
     showFailed('No valid payment reference was found. Return to workspace setup or billing.');
   }

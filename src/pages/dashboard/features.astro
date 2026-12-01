@@ -8,10 +8,10 @@ import Card from '@dashboard-ui/Card.astro';
 import Modal from '@dashboard-ui/Modal.astro';
 import StatCard from '@dashboard-ui/StatCard.astro';
 import { Icon } from 'astro-icon/components';
-import { adminFetchFeatures, fetchFeaturesSettings } from '@/lib/cms-api';
+import { adminFetchFeatures, adminFetchFeaturesSettings } from '@/lib/cms-api';
 
 const features = await adminFetchFeatures();
-const settings = await fetchFeaturesSettings();
+const settings = await adminFetchFeaturesSettings();
 
 const totalFeatures = features.length;
 const publishedFeatures = features.filter((f) => f.status === 'published').length;
