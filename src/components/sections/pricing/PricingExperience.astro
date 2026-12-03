@@ -1,5 +1,5 @@
 ---
-import type { BillingCycle, PricingCatalog, PricingPlan } from '@/data/pricing-catalog';
+import type { BillingCycle, PricingCatalog } from '@/data/pricing-catalog';
 import { registrationHref } from '@/data/pricing-catalog';
 interface Props { catalog: PricingCatalog; initialCycle: BillingCycle }
 const { catalog, initialCycle } = Astro.props;
@@ -7,7 +7,7 @@ const plans = catalog.plans;
 const money = (n: number) => 'KES ' + Math.round(n).toLocaleString('en-KE');
 const faqs = [
   { question: 'How much does MarkChat cost?', answer: 'Starter is KES 1,500 per month, Growth is KES 3,500 per month, and Scale is KES 5,000 per month. Enterprise terms are quoted after requirements review. The live subscription catalog is the source for public plan prices and seat and inbox limits.' },
-  { question: 'Can I pay annually?', answer: 'The Control Plane supports monthly and annual billing. Annual billing applies a 20% discount to twelve monthly subscription periods. Checkout calculates and validates the final amount.' },
+  { question: 'Can I pay annually?', answer: 'The Control Plane exposes a 20% annual quote. However, the current new-registration flow explicitly blocks annual subscription checkout. The annual amount shown is therefore an indicative annual quote; contact the team to confirm eligibility before payment.' },
   { question: 'Can MarkChat reconcile Safaricom Daraja Paybill, Till or Pochi payments?', answer: 'Daraja payment capabilities depend on the configured merchant product and approved callback setup. Ask our team to confirm the exact Paybill, Till or Pochi workflow supported for your account.' },
   { question: 'Can I bring my own Africa’s Talking SMS account?', answer: 'BYO SMS is not included in the current public Starter, Growth or Scale entitlement response. Provider setup and access must be confirmed with the MarkChat team. SMS provider charges are separate from the workspace subscription.' },
   { question: 'Are VAT and KRA eTIMS invoices included?', answer: 'The public subscription catalog does not specify VAT treatment or automated KRA eTIMS invoice issuance. Confirm the applicable tax treatment and invoice format with the MarkChat finance team before purchase.' },
@@ -35,7 +35,7 @@ const safeJson = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
         <button type="button" class:list={['pricing-cycle rounded-md px-4 py-2 text-sm font-semibold', initialCycle === 'monthly' ? 'bg-primary text-white' : 'text-text-muted']} data-cycle="monthly" aria-pressed={initialCycle === 'monthly'}>Monthly</button>
         <button type="button" class:list={['pricing-cycle rounded-md px-4 py-2 text-sm font-semibold', initialCycle === 'annual' ? 'bg-primary text-white' : 'text-text-muted']} data-cycle="annual" aria-pressed={initialCycle === 'annual'}>Annual <span class="ml-1 rounded bg-white/15 px-1.5 py-0.5 text-xs">Save 20%</span></button>
       </div>
-      <p class="mt-2 text-xs text-text-muted">Annual prices are billed yearly; the displayed monthly figure is the annual total divided by 12.</p>
+      <p class="mt-2 text-xs text-text-muted">Annual figures show the Control Plane's 20% discounted annual quote divided by 12. New workspace registration currently requires monthly checkout; use the annual enquiry link to confirm eligibility.</p>
     </header>
 
     <div class="mt-12 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -136,7 +136,7 @@ const safeJson = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
     document.querySelectorAll<HTMLElement>('[data-annual-note]').forEach((element) => { element.hidden = cycle !== 'annual'; });
     document.querySelectorAll<HTMLAnchorElement>('[data-plan-cta]').forEach((link) => {
       const plan = link.dataset.plan;
-      if (link.dataset.enterprise !== 'true' && (plan === 'starter' || plan === 'growth' || plan === 'scale')) link.href = '/register?plan=' + plan + '&interval=' + cycle;
+      if (link.dataset.enterprise !== 'true' && (plan === 'starter' || plan === 'growth' || plan === 'scale')) link.href = cycle === 'annual' ? '/contact?topic=annual-billing&plan=' + plan : '/register?plan=' + plan + '&interval=monthly';
     });
     const url = new URL(window.location.href);
     if (cycle === 'annual') url.searchParams.set('billing', 'annual'); else url.searchParams.delete('billing');
