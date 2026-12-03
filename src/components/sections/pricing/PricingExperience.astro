@@ -1,0 +1,178 @@
+---
+import type { BillingCycle, PricingCatalog, PricingPlan } from '@/data/pricing-catalog';
+import { registrationHref } from '@/data/pricing-catalog';
+interface Props { catalog: PricingCatalog; initialCycle: BillingCycle }
+const { catalog, initialCycle } = Astro.props;
+const plans = catalog.plans;
+const money = (n: number) => 'KES ' + Math.round(n).toLocaleString('en-KE');
+const faqs = [
+  { question: 'How much does MarkChat cost?', answer: 'Starter is KES 1,500 per month, Growth is KES 3,500 per month, and Scale is KES 5,000 per month. Enterprise terms are quoted after requirements review. The live subscription catalog is the source for public plan prices and seat and inbox limits.' },
+  { question: 'Can I pay annually?', answer: 'The Control Plane supports monthly and annual billing. Annual billing applies a 20% discount to twelve monthly subscription periods. Checkout calculates and validates the final amount.' },
+  { question: 'Can MarkChat reconcile Safaricom Daraja Paybill, Till or Pochi payments?', answer: 'Daraja payment capabilities depend on the configured merchant product and approved callback setup. Ask our team to confirm the exact Paybill, Till or Pochi workflow supported for your account.' },
+  { question: 'Can I bring my own Africa’s Talking SMS account?', answer: 'BYO SMS is not included in the current public Starter, Growth or Scale entitlement response. Provider setup and access must be confirmed with the MarkChat team. SMS provider charges are separate from the workspace subscription.' },
+  { question: 'Are VAT and KRA eTIMS invoices included?', answer: 'The public subscription catalog does not specify VAT treatment or automated KRA eTIMS invoice issuance. Confirm the applicable tax treatment and invoice format with the MarkChat finance team before purchase.' },
+  { question: 'Can I upgrade my agent seats?', answer: 'Each public plan has a defined agent-seat limit. Contact the MarkChat team to discuss a plan change if your team grows beyond its current allowance.' },
+];
+const publicPlans = plans.filter((p) => p.monthlyPriceKes !== null);
+const offers = publicPlans.flatMap((p) => [
+  { '@type': 'Offer', name: p.name + ' monthly', priceCurrency: 'KES', price: String(p.monthlyPriceKes), url: 'https://markchat.co.ke/pricing', priceSpecification: { '@type': 'UnitPriceSpecification', priceCurrency: 'KES', price: String(p.monthlyPriceKes), unitText: 'MONTH' } },
+  { '@type': 'Offer', name: p.name + ' annual', priceCurrency: 'KES', price: String(p.annualTotalKes), url: 'https://markchat.co.ke/pricing?billing=annual', priceSpecification: { '@type': 'UnitPriceSpecification', priceCurrency: 'KES', price: String(p.annualTotalKes), unitText: 'YEAR' } },
+]);
+const softwareSchema = { '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'MarkChat', applicationCategory: 'BusinessApplication', operatingSystem: 'Web', url: 'https://markchat.co.ke', offers: { '@type': 'OfferCatalog', name: 'MarkChat subscription plans', itemListElement: offers } };
+const faqSchema = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: f.answer } })) };
+const safeJson = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
+---
+<section class="bg-background py-12 sm:py-16 lg:py-20" aria-labelledby="pricing-heading">
+  <div class="mx-auto max-w-[1240px] px-5 sm:px-8 lg:px-10">
+    <header class="mx-auto max-w-3xl text-center">
+      <p class="text-xs font-bold uppercase tracking-[0.18em] text-primary">Straightforward KES pricing</p>
+      <h1 id="pricing-heading" class="mt-4 text-4xl font-bold tracking-tight text-text sm:text-5xl">A clearer way to manage every customer conversation.</h1>
+      <p class="mt-5 text-base leading-relaxed text-text-muted sm:text-lg">Choose a workspace subscription that fits your team. Plan prices and quotas are shown in Kenyan shillings, with provider charges kept separate.</p>
+      <div class="mt-7 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-text-muted" aria-label="Available subscription payment methods">
+        <span class="rounded-md border border-border bg-surface px-3 py-2">M-Pesa</span><span class="rounded-md border border-border bg-surface px-3 py-2">Paystack</span><span class="rounded-md border border-border bg-surface px-3 py-2">KES billing</span>
+      </div>
+      <div class="mt-8 inline-flex items-center gap-1 rounded-lg border border-border bg-surface p-1" role="group" aria-label="Billing period">
+        <button type="button" class:list={['pricing-cycle rounded-md px-4 py-2 text-sm font-semibold', initialCycle === 'monthly' ? 'bg-primary text-white' : 'text-text-muted']} data-cycle="monthly" aria-pressed={initialCycle === 'monthly'}>Monthly</button>
+        <button type="button" class:list={['pricing-cycle rounded-md px-4 py-2 text-sm font-semibold', initialCycle === 'annual' ? 'bg-primary text-white' : 'text-text-muted']} data-cycle="annual" aria-pressed={initialCycle === 'annual'}>Annual <span class="ml-1 rounded bg-white/15 px-1.5 py-0.5 text-xs">Save 20%</span></button>
+      </div>
+      <p class="mt-2 text-xs text-text-muted">Annual prices are billed yearly; the displayed monthly figure is the annual total divided by 12.</p>
+    </header>
+
+    <div class="mt-12 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      {plans.map((plan) => (
+        <article class:list={['flex flex-col rounded-xl border bg-surface-elevated p-6', plan.id === 'growth' ? 'border-primary shadow-md' : 'border-border']}>
+          <p class="text-xs font-semibold uppercase tracking-wide text-primary">{plan.fit}</p>
+          <h2 class="mt-3 text-xl font-bold text-text">{plan.name}</h2>
+          <p class="mt-2 min-h-14 text-sm leading-relaxed text-text-muted">{plan.description}</p>
+          <div class="mt-5 min-h-16">
+            {plan.monthlyPriceKes === null ? <p class="text-3xl font-bold text-text">Custom</p> : <>
+              <p class="text-3xl font-bold tabular-nums text-text" data-monthly={plan.monthlyPriceKes} data-annual={(plan.annualTotalKes ?? 0) / 12} data-price>{money(initialCycle === 'annual' ? (plan.annualTotalKes ?? 0) / 12 : plan.monthlyPriceKes)} <span class="text-sm font-medium text-text-muted">/ month</span></p>
+              <p class="mt-1 text-xs text-text-muted" data-annual-note hidden={initialCycle !== 'annual'}>Billed {money(plan.annualTotalKes ?? 0)} annually</p>
+            </>}
+          </div>
+          <p class="mt-4 text-sm font-semibold text-text">{plan.maxAgents === null ? 'Custom seats' : 'Up to ' + plan.maxAgents + ' agent seats'}</p>
+          <p class="mt-1 text-sm text-text-muted">{plan.maxInboxes === null ? 'Unlimited inboxes' : 'Up to ' + plan.maxInboxes + ' connected inboxes'}</p>
+          <ul class="mt-5 flex-1 space-y-2 border-t border-border pt-5">{plan.features.map((f) => <li class="flex gap-2 text-sm leading-relaxed text-text-muted"><span aria-hidden="true" class="text-primary">✓</span><span>{f}</span></li>)}</ul>
+          <a class="mt-7 inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" href={plan.checkoutAvailable ? registrationHref(plan.id, initialCycle) : '/contact?plan=enterprise'} data-plan-cta data-plan={plan.id} data-enterprise={!plan.checkoutAvailable ? 'true' : 'false'}>{plan.checkoutAvailable ? 'Choose ' + plan.name : 'Discuss Enterprise'}</a>
+        </article>
+      ))}
+    </div>
+
+    <section class="mt-16" aria-labelledby="comparison-heading">
+      <p class="text-xs font-bold uppercase tracking-wider text-primary">Plan comparison</p>
+      <h2 id="comparison-heading" class="mt-2 text-2xl font-bold text-text">Compare workspace limits</h2>
+      <p class="mt-2 text-sm text-text-muted">The matrix reflects published seat and inbox limits. Unpublished entitlements are not inferred from marketing copy.</p>
+      <div class="mt-6 overflow-x-auto rounded-xl border border-border">
+        <table class="w-full min-w-[760px] border-collapse text-left text-sm">
+          <thead class="sticky top-0 z-10 bg-surface-elevated shadow-sm"><tr><th scope="col" class="p-4 font-semibold text-text">Workspace allowance</th>{plans.map((p) => <th scope="col" class="p-4 font-semibold text-text">{p.name}<span class="mt-1 block text-xs font-normal text-text-muted">{p.monthlyPriceKes === null ? 'Custom' : money(p.monthlyPriceKes) + ' / mo'}</span></th>)}</tr></thead>
+          <tbody class="divide-y divide-border">
+            <tr><th scope="row" class="p-4 font-medium text-text">Agent seats</th>{plans.map((p) => <td class="p-4 tabular-nums text-text-muted">{p.maxAgents === null ? 'Custom' : p.maxAgents}</td>)}</tr>
+            <tr><th scope="row" class="p-4 font-medium text-text">Connected inboxes</th>{plans.map((p) => <td class="p-4 text-text-muted">{p.maxInboxes === null ? 'Unlimited' : p.maxInboxes}</td>)}</tr>
+            <tr><th scope="row" class="p-4 font-medium text-text">Workspace subscription</th>{plans.map(() => <td class="p-4 text-text"><span aria-hidden="true">✓</span><span class="sr-only">Included</span></td>)}</tr>
+            <tr><th scope="row" class="p-4 font-medium text-text">Subscription checkout</th>{plans.map((p) => <td class="p-4 text-text">{p.checkoutAvailable ? <><span aria-hidden="true">✓</span><span class="sr-only">Available</span></> : <><span aria-hidden="true">—</span><span class="sr-only">Not included in public checkout</span></>}</td>)}</tr>
+            <tr><th scope="row" class="p-4 font-medium text-text">BYO SMS gateway entitlement</th>{plans.map((p) => <td class="p-4 text-text">{p.id === 'enterprise' ? <><span aria-hidden="true">✓</span><span class="sr-only">Enterprise scope only, subject to agreement</span></> : <><span aria-hidden="true">—</span><span class="sr-only">Not included</span></>}</td>)}</tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-3 text-xs text-text-muted">BYO SMS is not represented as a Starter, Growth or Scale entitlement in the current Control Plane definitions. Enterprise access requires a separately agreed scope.</p>
+    </section>
+
+    <section class="mt-16 rounded-xl border border-border bg-surface p-6 sm:p-8" aria-labelledby="security-heading">
+      <p class="text-xs font-bold uppercase tracking-wider text-primary">Platform safeguards</p>
+      <h2 id="security-heading" class="mt-2 text-2xl font-bold text-text">Security, payment integrity &amp; data handling</h2>
+      <div class="mt-6 grid gap-6 md:grid-cols-2">
+        <div><h3 class="font-semibold text-text">Tenant-scoped billing</h3><p class="mt-2 text-sm leading-relaxed text-text-muted">Billing operations validate the authenticated tenant and administrator context before subscription changes.</p></div>
+        <div><h3 class="font-semibold text-text">Payment callback verification</h3><p class="mt-2 text-sm leading-relaxed text-text-muted">Paystack webhook signatures are checked against the raw request body. Daraja callbacks use per-reference authentication and persisted provider request identifiers.</p></div>
+        <div><h3 class="font-semibold text-text">Duplicate-event protection</h3><p class="mt-2 text-sm leading-relaxed text-text-muted">Webhook events are recorded with unique event identifiers, supporting idempotent processing and reconciliation.</p></div>
+        <div><h3 class="font-semibold text-text">Privacy and tax transparency</h3><p class="mt-2 text-sm leading-relaxed text-text-muted">Ask our team for current data-processing terms, VAT treatment and eTIMS invoice availability. We do not claim ODPC certification, automated eTIMS issuance or a fixed VAT-inclusive price without verified published terms.</p></div>
+      </div>
+    </section>
+
+    <section class="mt-16" aria-labelledby="faq-heading">
+      <h2 id="faq-heading" class="text-2xl font-bold text-text">Pricing questions, answered</h2>
+      <div class="mt-6 divide-y divide-border border-y border-border">{faqs.map((f) => <details class="group py-5"><summary class="cursor-pointer list-none font-semibold text-text">{f.question}<span aria-hidden="true" class="float-right text-primary">+</span></summary><p class="mt-3 max-w-4xl text-sm leading-relaxed text-text-muted">{f.answer}</p></details>)}</div>
+    </section>
+
+    <section class="mt-16 rounded-xl border border-border bg-surface-elevated p-6 sm:p-8" aria-labelledby="roi-heading">
+      <p class="text-xs font-bold uppercase tracking-wider text-primary">Cost planning tool</p>
+      <h2 id="roi-heading" class="mt-2 text-2xl font-bold text-text">Estimate your monthly workspace cost</h2>
+      <p class="mt-2 max-w-3xl text-sm leading-relaxed text-text-muted">Compare a MarkChat subscription with a per-agent USD subscription. Competitor price and FX rate are editable assumptions, not a claim about a named competitor. SMS provider charges are excluded because they are paid directly to your selected provider.</p>
+      <div class="mt-7 grid gap-6 lg:grid-cols-2">
+        <div class="space-y-5">
+          <label class="block text-sm font-medium text-text" for="roi-agents">Support agents <output id="roi-agents-value" class="ml-2 tabular-nums text-primary">5</output></label><input id="roi-agents" class="w-full accent-primary" type="range" min="1" max="30" step="1" value="5" />
+          <label class="block text-sm font-medium text-text" for="roi-sms">Monthly SMS volume <output id="roi-sms-value" class="ml-2 tabular-nums text-primary">5,000</output></label><input id="roi-sms" class="w-full accent-primary" type="range" min="0" max="50000" step="500" value="5000" />
+          <div class="grid gap-3 sm:grid-cols-2">
+            <label class="block text-xs font-medium text-text-muted">Competitor price (USD / agent / month)<input id="roi-usd" class="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text" type="number" min="0" max="1000" step="1" value="25" /></label>
+            <label class="block text-xs font-medium text-text-muted">Planning FX rate (KES / USD)<input id="roi-fx" class="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-text" type="number" min="1" max="1000" step="0.1" value="130" /></label>
+          </div>
+        </div>
+        <div class="rounded-lg border border-border bg-background p-5">
+          <p class="text-sm text-text-muted">Suggested MarkChat plan</p><p id="roi-plan" class="mt-1 text-xl font-bold text-text">Growth</p>
+          <p id="roi-markchat" class="mt-4 text-3xl font-bold tabular-nums text-text">KES 3,500</p><p class="mt-1 text-xs text-text-muted">Monthly subscription estimate</p>
+          <div class="my-5 border-t border-border"></div><p class="text-sm text-text-muted">Illustrative per-seat competitor estimate</p><p id="roi-competitor" class="mt-1 text-2xl font-bold tabular-nums text-text">KES 16,250</p><p id="roi-difference" class="mt-2 text-sm font-semibold text-primary">Illustrative difference: KES 12,750 / month</p>
+          <p class="mt-4 text-xs leading-relaxed text-text-muted">Subscription estimates only. Excludes SMS provider charges, taxes, implementation, FX spreads, payment fees and feature differences. Teams above 25 seats should request an Enterprise quote.</p>
+        </div>
+      </div>
+    </section>
+    <p class="mt-8 text-center text-xs text-text-muted">Catalog source: {catalog.source === 'control-plane' ? 'Control Plane public plan API' : 'verified pricing fallback'} · Currency: KES</p>
+  </div>
+</section>
+<script type="application/ld+json" set:html={safeJson(softwareSchema)} />
+<script type="application/ld+json" set:html={safeJson(faqSchema)} />
+<script>
+  const money = (value: number) => 'KES ' + Math.round(value).toLocaleString('en-KE');
+  function setCycle(cycle: 'monthly' | 'annual') {
+    document.querySelectorAll<HTMLButtonElement>('.pricing-cycle').forEach((button) => {
+      const active = button.dataset.cycle === cycle;
+      button.setAttribute('aria-pressed', String(active));
+      button.classList.toggle('bg-primary', active);
+      button.classList.toggle('text-white', active);
+      button.classList.toggle('text-text-muted', !active);
+    });
+    document.querySelectorAll<HTMLElement>('[data-price]').forEach((element) => {
+      const value = Number(cycle === 'annual' ? element.dataset.annual : element.dataset.monthly);
+      if (Number.isFinite(value)) element.firstChild!.textContent = money(value) + ' ';
+    });
+    document.querySelectorAll<HTMLElement>('[data-annual-note]').forEach((element) => { element.hidden = cycle !== 'annual'; });
+    document.querySelectorAll<HTMLAnchorElement>('[data-plan-cta]').forEach((link) => {
+      const plan = link.dataset.plan;
+      if (link.dataset.enterprise !== 'true' && (plan === 'starter' || plan === 'growth' || plan === 'scale')) link.href = '/register?plan=' + plan + '&interval=' + cycle;
+    });
+    const url = new URL(window.location.href);
+    if (cycle === 'annual') url.searchParams.set('billing', 'annual'); else url.searchParams.delete('billing');
+    window.history.replaceState({}, '', url);
+  }
+  function initPricingPage() {
+    document.querySelectorAll<HTMLButtonElement>('.pricing-cycle').forEach((button) => {
+      if (button.dataset.bound === 'true') return;
+      button.dataset.bound = 'true';
+      button.addEventListener('click', () => {
+        const cycle = button.dataset.cycle;
+        if (cycle === 'monthly' || cycle === 'annual') setCycle(cycle);
+      });
+    });
+    const agents = document.querySelector<HTMLInputElement>('#roi-agents');
+    const sms = document.querySelector<HTMLInputElement>('#roi-sms');
+    const usd = document.querySelector<HTMLInputElement>('#roi-usd');
+    const fx = document.querySelector<HTMLInputElement>('#roi-fx');
+    if (!agents || !sms || !usd || !fx || agents.dataset.bound === 'true') return;
+    agents.dataset.bound = 'true';
+    const update = () => {
+      const count = Math.min(30, Math.max(1, Number(agents.value) || 1));
+      const volume = Math.min(50000, Math.max(0, Number(sms.value) || 0));
+      const competitor = count * Math.min(1000, Math.max(0, Number(usd.value) || 0)) * Math.min(1000, Math.max(1, Number(fx.value) || 1));
+      const plan = count <= 3 ? { name: 'Starter', price: 1500 } : count <= 10 ? { name: 'Growth', price: 3500 } : count <= 25 ? { name: 'Scale', price: 5000 } : { name: 'Enterprise quote required', price: null };
+      const set = (selector: string, value: string) => { const node = document.querySelector<HTMLElement>(selector); if (node) node.textContent = value; };
+      set('#roi-agents-value', String(count));
+      set('#roi-sms-value', volume.toLocaleString('en-KE'));
+      set('#roi-plan', plan.name);
+      set('#roi-markchat', plan.price === null ? 'Custom quote' : money(plan.price));
+      set('#roi-competitor', money(competitor));
+      set('#roi-difference', plan.price === null ? 'Contact sales for a comparable quote' : 'Illustrative difference: ' + money(Math.max(0, competitor - plan.price)) + ' / month');
+    };
+    [agents, sms, usd, fx].forEach((input) => input.addEventListener('input', update));
+    update();
+  }
+  initPricingPage();
+  document.addEventListener('astro:page-load', initPricingPage);
+</script>
