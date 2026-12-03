@@ -8,7 +8,7 @@ const catalog = await loadPricingCatalog(import.meta.env.PUBLIC_CONTROL_PLANE_UR
 const initialCycle: BillingCycle = Astro.url.searchParams.get('billing') === 'annual' ? 'annual' : 'monthly';
 ---
 <MarketingLayout
-  title={\`Pricing & Plans — \${siteConfig.name} Kenya\`}
+  title={`Pricing & Plans — ${siteConfig.name} Kenya`}
   description="Compare MarkChat workspace subscriptions in Kenyan shillings, including verified agent and inbox limits, annual billing, and payment integrity information."
   canonicalUrl="https://markchat.co.ke/pricing"
 >
