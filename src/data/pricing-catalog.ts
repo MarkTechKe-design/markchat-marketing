@@ -74,5 +74,6 @@ export async function loadPricingCatalog(urlValue: string | undefined, productio
   }
 }
 export function registrationHref(plan: PublicPlanId, cycle: BillingCycle): string {
-  return '/register?plan=' + plan + '&interval=' + cycle;
+  if (cycle === 'annual') return '/contact?topic=annual-billing&plan=' + plan;
+  return '/register?plan=' + plan + '&interval=monthly';
 }
