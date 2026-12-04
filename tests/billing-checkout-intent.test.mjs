@@ -58,7 +58,7 @@ test('an unresolved checkout cannot silently change amount, method, or phone aft
 test('only a matching confirmed reference clears the intent, and tenant sessions stay separate', async () => {
   const store = storage();
   const intent = await beginBillingCheckoutIntent('tenant-1', payload, store);
-  recordBillingCheckoutReference('tenant-1', 'checkout-reference', store);
+  recordBillingCheckoutReference('tenant-1', 'checkout-reference', intent.key, store);
   assert.equal(readBillingCheckoutIntent('tenant-2', store), null);
   clearBillingCheckoutIntent('other-reference', store);
   assert.equal(readBillingCheckoutIntent('tenant-1', store).key, intent.key);
@@ -66,4 +66,14 @@ test('only a matching confirmed reference clears the intent, and tenant sessions
   assert.equal(readBillingCheckoutIntent('tenant-1', store), null);
   const next = await beginBillingCheckoutIntent('tenant-1', payload, store);
   assert.notEqual(next.key, intent.key);
+});
+
+test('a different receipt or stale key cannot rebind a checkout reference', async () => {
+  const store = storage();
+  const intent = await beginBillingCheckoutIntent('tenant-1', payload, store);
+  recordBillingCheckoutReference('tenant-1', 'other-reference', 'stale-key', store);
+  assert.equal(readBillingCheckoutIntent('tenant-1', store).reference, null);
+  recordBillingCheckoutReference('tenant-1', 'checkout-reference', intent.key, store);
+  recordBillingCheckoutReference('tenant-1', 'other-reference', intent.key, store);
+  assert.equal(readBillingCheckoutIntent('tenant-1', store).reference, 'checkout-reference');
 });

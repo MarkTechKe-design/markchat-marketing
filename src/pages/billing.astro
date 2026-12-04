@@ -181,12 +181,38 @@ const plans = [
           An existing payment needs confirmation
         </h2>
         <p id="billing-pending-message" class="mt-1 leading-relaxed"></p>
-        <a
-          id="billing-resume-payment"
-          class="mt-3 hidden rounded font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-          >Resume existing Paystack checkout</a
-        >
+        <div class="mt-3 flex flex-wrap items-center gap-4">
+          <button
+            id="billing-cancel-payment"
+            type="button"
+            class="hidden cursor-pointer rounded font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50"
+            >Cancel &amp; start new checkout</button
+          >
+          <button
+            id="billing-refresh-payment"
+            type="button"
+            class="cursor-pointer rounded font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            >Refresh payment status</button
+          >
+          <a
+            id="billing-pending-receipt"
+            class="rounded font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            >View payment receipt</a
+          >
+          <a
+            id="billing-resume-payment"
+            class="mt-3 hidden rounded font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            >Resume existing Paystack checkout</a
+          >
+        </div>
       </section>
+      <p
+        id="billing-lifecycle-status"
+        role="status"
+        aria-live="polite"
+        class="mb-3 text-sm text-slate-600 dark:text-slate-300"
+      >
+      </p>
       <div class="mb-6"><MpesaPrompt prefix="billing" /></div>
       <form id="billing-form" class="grid grid-cols-1 items-start gap-7 lg:grid-cols-12 lg:gap-8">
         <div class="min-w-0 space-y-7 lg:col-span-7">
@@ -578,6 +604,7 @@ const plans = [
     fetchWorkspaceDestination,
     resolveBillingCheckout,
     fetchExistingBillingCheckout,
+    cancelBillingCheckout,
     BillingRecoveryRequired,
     type BillingOverview,
   } from '@/lib/billing-client';
@@ -592,6 +619,7 @@ const plans = [
     billingCheckoutPayload,
     billingLoginDestination,
     billingQuote,
+    normalizeKenyanPhone,
     formatKes,
     parseBillingCatalog,
     supportsAnnualBilling,
@@ -622,6 +650,10 @@ const plans = [
   let overview: BillingOverview | null = null;
   let loading = false;
   let submitting = false;
+  let cancelling = false;
+  let refreshRequired = false;
+  const cancelBtn = document.getElementById('billing-cancel-payment') as HTMLButtonElement;
+  const receiptLink = document.getElementById('billing-pending-receipt') as HTMLAnchorElement;
   let pendingCheckout: ExistingBillingCheckout | null = null;
   let nativePayment: DarajaPayment | null = null;
   let nativeController: AbortController | null = null;
@@ -653,31 +685,54 @@ const plans = [
     nativeCheck.disabled = true;
     try {
       const result = await pollDarajaPayment(
-        () =>
-          fetchDarajaPaymentStatus(
+        async () => {
+          const current = await fetchDarajaPaymentStatus(
             apiUrl,
             payment,
             { customerToken: verifiedToken },
             fetch,
             controller.signal
-          ),
+          );
+          controller.signal.throwIfAborted();
+          const blocker = await fetchExistingBillingCheckout(apiUrl, verifiedToken, { accountId });
+          controller.signal.throwIfAborted();
+          if (blocker && blocker.reference !== payment.reference) {
+            pendingCheckout = blocker;
+            nativePayment = null;
+            document.getElementById('billing-stk-payment')?.classList.add('hidden');
+            renderPendingBanner();
+            renderSummary();
+            controller.abort();
+          }
+          return blocker?.reference === payment.reference
+            ? parseDarajaPayment(blocker, {
+                reference: payment.reference,
+                purpose: 'subscription',
+                amountKesCents: payment.amountKesCents,
+              })
+            : current;
+        },
         (current) => {
+          if (
+            controller.signal.aborted ||
+            nativeController !== controller ||
+            pendingCheckout?.reference !== current.reference
+          )
+            return;
           if (pendingCheckout?.reference === current.reference) {
             pendingCheckout = { ...pendingCheckout, ...current };
+            renderPendingBanner();
             renderSummary();
           }
           renderNativePayment(current);
-          if (
-            !current.requiresReconciliation &&
-            (current.status === 'failed' || current.status === 'abandoned')
-          )
-            clearBillingCheckoutIntent(current.reference);
+          // Receipt polling cannot authorize release of the tenant-wide blocker.
         },
         { signal: controller.signal }
       );
-      if (result.payment) renderNativePayment(result.payment, result.exhausted);
+      if (result.payment && nativeController === controller && !controller.signal.aborted)
+        renderNativePayment(result.payment, result.exhausted);
     } catch (error) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || nativeController !== controller) return;
       renderNativePayment(nativePayment || payment, true);
       handleError(error);
     } finally {
@@ -753,22 +808,7 @@ const plans = [
     phoneInput.required = !card;
     if (!catalog || !overview) return;
     const cycle = selected('billingCycle') as BillingCycle;
-    const plan = catalog.plans.find((candidate) => candidate.id === selected('planSelect'))!;
-    const quote = pendingCheckout
-      ? {
-          ...plan,
-          billingCycle: pendingCheckout.billingCycle,
-          amountKesCents: pendingCheckout.amountKesCents,
-          monthlyEquivalentKesCents:
-            pendingCheckout.billingCycle === 'annual'
-              ? Math.round(pendingCheckout.amountKesCents / 12)
-              : pendingCheckout.amountKesCents,
-          savingKesCents:
-            pendingCheckout.billingCycle === 'annual'
-              ? Math.max(0, plan.priceKesCents * 12 - pendingCheckout.amountKesCents)
-              : 0,
-        }
-      : billingQuote(catalog, selected('planSelect'), cycle, overview.capabilities);
+    const quote = billingQuote(catalog, selected('planSelect'), cycle, overview.capabilities);
     for (const plan of catalog.plans) {
       const planQuote = billingQuote(
         catalog,
@@ -800,26 +840,18 @@ const plans = [
     setText('summary-amount', formatKes(quote.amountKesCents));
     setText(
       'summary-amount-label',
-      pendingCheckout?.status === 'success'
-        ? 'Payment received'
-        : pendingCheckout
-          ? 'Existing payment amount'
-          : 'Total due now'
+      pendingCheckout ? 'Selected quote · not charged' : 'Total due now'
     );
     setText(
       'summary-charge-note',
-      pendingCheckout?.status === 'success' && pendingCheckout.requiresReconciliation
-        ? 'Received · support reconciliation required'
-        : pendingCheckout?.status === 'success'
-          ? 'Payment confirmed · review your receipt'
-          : cycle === 'annual'
-            ? `${formatKes(quote.monthlyEquivalentKesCents)} / month, billed annually`
-            : 'Billed monthly in Kenyan shillings'
+      cycle === 'annual'
+        ? `${formatKes(quote.monthlyEquivalentKesCents)} / month, billed annually`
+        : 'Billed monthly in Kenyan shillings'
     );
     setText(
       'summary-checkout-note',
       pendingCheckout
-        ? 'This action opens your existing receipt and does not start another payment.'
+        ? 'Your existing payment is separate. Review it above before making another payment.'
         : card
           ? "You'll enter your card details securely on Paystack."
           : 'M-Pesa may prompt your phone or open secure checkout.'
@@ -832,21 +864,70 @@ const plans = [
       .getElementById('summary-approval-note')
       ?.classList.toggle(
         'hidden',
-        !!pendingCheckout ||
-          overview.capabilities.canChangePlan !== false ||
-          quote.id === overview.subscription?.planId
+        overview.capabilities.canChangePlan !== false || quote.id === overview.subscription?.planId
       );
-    if (!submitting)
+    const approvalRequired =
+      !!overview.subscription &&
+      overview.capabilities.canChangePlan !== true &&
+      quote.id !== overview.subscription.planId;
+    checkoutBtn.type = pendingCheckout ? 'button' : 'submit';
+    checkoutBtn.disabled =
+      submitting ||
+      cancelling ||
+      refreshRequired ||
+      (!pendingCheckout && (overview.capabilities.canCheckout === false || approvalRequired));
+    if (!submitting && !cancelling)
       setText(
         'btn-label',
-        pendingCheckout
-          ? pendingCheckout.status === 'success' && pendingCheckout.requiresReconciliation
-            ? 'View received payment and get support'
-            : 'View existing payment status'
-          : overview.capabilities.canCheckout === false
-            ? 'Contact support to restore billing'
-            : `Pay ${formatKes(quote.amountKesCents)} with ${card ? 'card' : 'M-Pesa'}`
+        refreshRequired
+          ? 'Refresh billing details first'
+          : pendingCheckout
+            ? 'View existing payment status'
+            : overview.capabilities.canCheckout === false
+              ? 'Contact support to restore billing'
+              : approvalRequired
+                ? 'Plan change requires approval'
+                : `Pay ${formatKes(quote.amountKesCents)} with ${card ? 'card' : 'M-Pesa'}`
       );
+  }
+
+  function renderPendingBanner() {
+    const payment = pendingCheckout;
+    document.getElementById('billing-pending-payment')?.classList.toggle('hidden', !payment);
+    const resume = document.getElementById('billing-resume-payment') as HTMLAnchorElement;
+    resume.classList.add('hidden');
+    resume.removeAttribute('href');
+    cancelBtn.classList.toggle(
+      'hidden',
+      !payment ||
+        payment.cancelAllowed !== true ||
+        payment.status !== 'pending' ||
+        payment.requiresReconciliation
+    );
+    cancelBtn.disabled = cancelling || submitting || refreshRequired;
+    if (!payment) return;
+    receiptLink.href = '/billing/return?reference=' + encodeURIComponent(payment.reference);
+    setText(
+      'billing-pending-heading',
+      payment.requiresReconciliation
+        ? 'Payment needs confirmation or support review'
+        : 'Existing payment'
+    );
+    setText(
+      'billing-pending-message',
+      `Reference ${payment.reference} · ${formatKes(payment.amountKesCents)} · ${payment.planId} · ${payment.billingCycle} · ${payment.paymentMethod === 'card' ? 'Paystack card' : 'M-Pesa'}. ` +
+        (payment.requiresReconciliation
+          ? 'Keep this reference and do not pay again until this payment is reviewed.'
+          : 'Changing the quote below does not change this payment. Local cancellation does not cancel a provider payment already authorized.')
+    );
+    if (
+      payment.authorizationUrl &&
+      !payment.requiresReconciliation &&
+      overview?.capabilities.canCheckout !== false
+    ) {
+      resume.href = payment.authorizationUrl;
+      resume.classList.remove('hidden');
+    }
   }
 
   function applyPlanIntent() {
@@ -878,9 +959,45 @@ const plans = [
     if (input) input.checked = true;
   }
 
+  // A terminal receipt releases a saved key only when the server attests
+  // its binding and an independent tenant-wide lookup finds no blocker.
+  async function recoverCheckout(current: BillingOverview, verifiedToken: string) {
+    const saved = readBillingCheckoutIntent(current.tenant.id);
+    const recovered = await fetchExistingBillingCheckout(apiUrl, verifiedToken, {
+      accountId,
+      allowLegacyMonthly: !catalog?.billingCycles.includes('annual'),
+      intent: saved,
+    });
+    if (saved?.reference && !recovered) throw new BillingRecoveryRequired(saved.reference);
+    if (!saved || !recovered) return recovered;
+    if (
+      recovered.recoveredByKey === true &&
+      (saved.reference === null || saved.reference === recovered.reference)
+    ) {
+      recordBillingCheckoutReference(current.tenant.id, recovered.reference, saved.key);
+      if (
+        !recovered.requiresReconciliation &&
+        (recovered.status === 'success' ||
+          (['failed', 'abandoned'].includes(recovered.status) && recovered.retryAllowed === true))
+      ) {
+        const blocker = await fetchExistingBillingCheckout(apiUrl, verifiedToken, { accountId });
+        if (!blocker) {
+          clearBillingCheckoutIntent(saved.key);
+          setText(
+            'billing-lifecycle-status',
+            'Earlier checkout reviewed. Confirm your selected quote before paying again.'
+          );
+        }
+        return blocker;
+      }
+    }
+    return recovered;
+  }
+
   async function initialize() {
-    if (loading || submitting) return;
+    if (loading || submitting || cancelling) return;
     loading = true;
+    refreshRequired = false;
     nativeController?.abort();
     nativeController = null;
     nativePayment = null;
@@ -915,12 +1032,8 @@ const plans = [
       ]);
       catalog = parseBillingCatalog(plansData);
       overview = current;
+      pendingCheckout = await recoverCheckout(current, token);
       const savedIntent = readBillingCheckoutIntent(current.tenant.id);
-      pendingCheckout = await fetchExistingBillingCheckout(apiUrl, token, {
-        accountId,
-        allowLegacyMonthly: !catalog.billingCycles.includes('annual'),
-        intent: savedIntent,
-      });
       setText('workspace-name', current.tenant.name);
       setText(
         'current-plan-name',
@@ -972,7 +1085,7 @@ const plans = [
       const resumePayment = document.getElementById('billing-resume-payment') as HTMLAnchorElement;
       resumePayment.classList.add('hidden');
       resumePayment.removeAttribute('href');
-      const heldSelection = pendingCheckout || savedIntent?.selection;
+      const heldSelection = !pendingCheckout ? savedIntent?.selection : null;
       if (heldSelection) {
         selectInput('planSelect', heldSelection.planId);
         selectInput('billingCycle', heldSelection.billingCycle);
@@ -980,7 +1093,6 @@ const plans = [
       }
       if (pendingCheckout) {
         document.getElementById('billing-upgrade-context')?.classList.add('hidden');
-        recordBillingCheckoutReference(current.tenant.id, pendingCheckout.reference);
         setText(
           'billing-pending-heading',
           pendingCheckout.status === 'success' && pendingCheckout.requiresReconciliation
@@ -1014,14 +1126,16 @@ const plans = [
           'This workspace needs support before a new payment can be made. Contact hello@markchat.co.ke; payment will not remove an account restriction.'
         );
       fieldsets.forEach((fieldset) => {
-        fieldset.disabled = !!pendingCheckout || current.capabilities.canCheckout === false;
+        fieldset.disabled = false;
       });
+      renderPendingBanner();
       checkoutBtn.disabled = !pendingCheckout && current.capabilities.canCheckout === false;
       backBtn.disabled = false;
       renderSummary();
       if (pendingCheckout?.provider === 'daraja')
         void monitorNativePayment(parseDarajaPayment(pendingCheckout), token);
     } catch (error) {
+      refreshRequired = true;
       handleError(error);
       reconnectBtn.classList.toggle(
         'hidden',
@@ -1035,15 +1149,101 @@ const plans = [
     }
   }
 
+  phoneInput.addEventListener('input', () => {
+    const invalid = !!phoneInput.value && !normalizeKenyanPhone(phoneInput.value);
+    phoneInput.setAttribute('aria-invalid', String(invalid));
+    phoneInput.setCustomValidity(
+      invalid ? 'Enter a valid Kenyan mobile number (07, 01, 254 or +254).' : ''
+    );
+  });
   form.addEventListener('change', renderSummary);
+  cancelBtn.addEventListener('click', async () => {
+    const payment = pendingCheckout;
+    const currentToken = token;
+    if (
+      !payment ||
+      payment.cancelAllowed !== true ||
+      !currentToken ||
+      cancelling ||
+      submitting ||
+      refreshRequired
+    )
+      return;
+    if (
+      !window.confirm(
+        'Cancel this local checkout? An already authorized provider payment may still complete. Do not approve the old payment prompt.'
+      )
+    )
+      return;
+    cancelling = true;
+    cancelBtn.disabled = true;
+    checkoutBtn.disabled = true;
+    cancelBtn.setAttribute('aria-busy', 'true');
+    setText('billing-lifecycle-status', 'Confirming local cancellation…');
+    nativeController?.abort();
+    nativeController = null;
+    try {
+      await cancelBillingCheckout(apiUrl, currentToken, payment.reference);
+      const current = await fetchBillingSubscription(apiUrl, currentToken, accountId);
+      if (current.tenant.id !== overview?.tenant.id)
+        throw new BillingRecoveryRequired(payment.reference);
+      const blocker = await recoverCheckout(current, currentToken);
+      overview = current;
+      if (!supportsAnnualBilling(catalog!, current.capabilities)) {
+        annualInput.disabled = true;
+        selectInput('billingCycle', 'monthly');
+      }
+      pendingCheckout = blocker;
+      nativePayment = null;
+      document.getElementById('billing-stk-payment')?.classList.add('hidden');
+      if (!blocker) {
+        setText(
+          'billing-lifecycle-status',
+          readBillingCheckoutIntent(current.tenant.id)
+            ? 'Local checkout cancelled. The saved request still needs review; refresh billing details before changing its quote.'
+            : 'Local checkout cancelled. Review your selected quote, then choose Pay to start a new checkout.'
+        );
+      } else {
+        setText(
+          'billing-lifecycle-status',
+          'Another payment still needs review. No new payment has been started.'
+        );
+      }
+    } catch (error) {
+      refreshRequired = true;
+      setText(
+        'billing-lifecycle-status',
+        'Cancellation could not be fully confirmed. Refresh billing details before paying again.'
+      );
+      handleError(error);
+    } finally {
+      cancelling = false;
+      cancelBtn.removeAttribute('aria-busy');
+      renderPendingBanner();
+      renderSummary();
+    }
+  });
+  checkoutBtn.addEventListener('click', () => {
+    if (pendingCheckout && !submitting && !cancelling)
+      window.location.assign(
+        '/billing/return?reference=' + encodeURIComponent(pendingCheckout.reference)
+      );
+  });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (submitting || !catalog || !overview || !token) return;
+    if (submitting || cancelling || refreshRequired || !catalog || !overview || !token) return;
     const currentCatalog = catalog;
     const currentOverview = overview;
     const currentToken = token;
     const existingCheckout = pendingCheckout;
-    if (!existingCheckout && currentOverview.capabilities.canCheckout === false) return;
+    if (
+      !existingCheckout &&
+      (currentOverview.capabilities.canCheckout === false ||
+        (currentOverview.subscription &&
+          currentOverview.capabilities.canChangePlan !== true &&
+          selected('planSelect') !== currentOverview.subscription.planId))
+    )
+      return;
     document.getElementById('billing-error-box')?.classList.add('hidden');
     let requestKey: string | null = null;
     let newRequestKey = false;
@@ -1084,7 +1284,12 @@ const plans = [
         });
         return validateBillingCheckout(response, quote);
       });
-      recordBillingCheckoutReference(currentOverview.tenant.id, destination.reference);
+      if (!existingCheckout && requestKey)
+        recordBillingCheckoutReference(
+          currentOverview.tenant.id,
+          destination.reference,
+          requestKey
+        );
       if (destination.native && !existingCheckout) {
         pendingCheckout = {
           ...destination.native,
@@ -1093,9 +1298,16 @@ const plans = [
           billingCycle: selected('billingCycle') as BillingCycle,
           paymentMethod: 'mpesa',
         };
-        renderNativePayment(destination.native);
-        document.getElementById('billing-stk-payment')?.focus();
-        void monitorNativePayment(destination.native, currentToken);
+        pendingCheckout =
+          (await fetchExistingBillingCheckout(apiUrl, currentToken, { accountId })) ||
+          pendingCheckout;
+        renderPendingBanner();
+        if (pendingCheckout.provider === 'daraja') {
+          const active = parseDarajaPayment(pendingCheckout);
+          renderNativePayment(active);
+          document.getElementById('billing-stk-payment')?.focus();
+          void monitorNativePayment(active, currentToken);
+        }
         return;
       }
       checkoutBtn.disabled = true;
@@ -1107,7 +1319,7 @@ const plans = [
         requestKey &&
         newRequestKey &&
         error instanceof RegistrationError &&
-        [400, 401, 403, 404, 422, 429].includes(error.status)
+        [400, 401, 403, 404, 422].includes(error.status)
       )
         clearBillingCheckoutIntent(requestKey);
       handleError(error, true);
@@ -1118,9 +1330,9 @@ const plans = [
         checkoutBtn.disabled =
           !pendingCheckout && currentOverview.capabilities.canCheckout === false;
         fieldsets.forEach((fieldset) => {
-          fieldset.disabled =
-            !!pendingCheckout || currentOverview.capabilities.canCheckout === false;
+          fieldset.disabled = false;
         });
+        renderPendingBanner();
         renderSummary();
       }
     }
@@ -1135,6 +1347,9 @@ const plans = [
     } finally {
       backBtn.disabled = false;
     }
+  });
+  document.getElementById('billing-refresh-payment')?.addEventListener('click', () => {
+    void initialize();
   });
   document.getElementById('billing-reload-btn')?.addEventListener('click', () => {
     void initialize();

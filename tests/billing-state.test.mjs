@@ -246,6 +246,17 @@ test('pending discovery accepts only an existing subscription attempt with valid
   );
   for (const change of [
     { purpose: 'sms_bundle' },
+    { status: ['pending'] },
+    { paymentMethod: ['card'] },
+    { billingCycle: ['annual'] },
+    { intentDisposition: ['cancelled'] },
+    { provider: 'unknown' },
+    { requiresReconciliation: undefined },
+    { requiresReconciliation: 'false' },
+    { retryAllowed: true },
+    { retryAllowed: undefined },
+    { requiresReconciliation: true },
+    { cancelAllowed: 'true' },
     { authorizationUrl: 'https://evil.example/' },
     { billingCycle: 'weekly' },
     { amountKesCents: -1 },

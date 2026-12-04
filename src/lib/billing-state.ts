@@ -177,6 +177,9 @@ export function validateBillingCheckout(value: unknown, quote: BillingQuote): Bi
     );
   return {
     ...native,
+    ...(data.intentDisposition === 'cancelled' || data.intentDisposition === 'expired'
+      ? { intentDisposition: data.intentDisposition }
+      : {}),
     reference: data.reference,
     authorizationUrl: url,
     amountKesCents: quote.amountKesCents,
@@ -191,6 +194,9 @@ export type ExistingBillingCheckout = BillingCheckout & {
   status: 'pending' | 'success' | 'failed' | 'abandoned';
   requiresReconciliation: boolean;
   reconciliationReason: string | null;
+  recoveredByKey?: boolean;
+  cancelAllowed?: boolean;
+  intentDisposition?: 'cancelled' | 'expired' | null;
 };
 
 export function parsePendingBillingCheckout(value: unknown): ExistingBillingCheckout | null {
@@ -201,12 +207,27 @@ export function parsePendingBillingCheckout(value: unknown): ExistingBillingChec
     typeof data.reference !== 'string' ||
     !/^[a-zA-Z0-9_-]{8,100}$/.test(data.reference) ||
     !PLAN_IDS.includes(data.planId as BillingPlanId) ||
-    !['monthly', 'annual'].includes(String(data.billingCycle)) ||
-    !['mpesa', 'card'].includes(String(data.paymentMethod)) ||
-    !['pending', 'success', 'failed', 'abandoned'].includes(String(data.status)) ||
+    typeof data.billingCycle !== 'string' ||
+    !['monthly', 'annual'].includes(data.billingCycle) ||
+    typeof data.paymentMethod !== 'string' ||
+    !['mpesa', 'card'].includes(data.paymentMethod) ||
+    typeof data.status !== 'string' ||
+    !['pending', 'success', 'failed', 'abandoned'].includes(data.status) ||
+    (data.provider !== undefined && data.provider !== 'paystack' && data.provider !== 'daraja') ||
     data.purpose !== 'subscription' ||
     data.currency !== 'KES' ||
     !positiveInteger(data.amountKesCents) ||
+    typeof data.requiresReconciliation !== 'boolean' ||
+    typeof data.retryAllowed !== 'boolean' ||
+    (data.cancelAllowed !== undefined && typeof data.cancelAllowed !== 'boolean') ||
+    (data.recoveredByKey !== undefined && typeof data.recoveredByKey !== 'boolean') ||
+    (data.intentDisposition != null &&
+      ((data.intentDisposition !== 'cancelled' && data.intentDisposition !== 'expired') ||
+        data.status === 'pending')) ||
+    (data.retryAllowed &&
+      (data.requiresReconciliation || !['failed', 'abandoned'].includes(String(data.status)))) ||
+    (data.cancelAllowed === true && (data.status !== 'pending' || data.requiresReconciliation)) ||
+    (data.requiresReconciliation && data.authorizationUrl !== null) ||
     (data.authorizationUrl !== null &&
       (data.status !== 'pending' || !registrationCheckoutUrl(data.authorizationUrl)))
   )
@@ -216,6 +237,15 @@ export function parsePendingBillingCheckout(value: unknown): ExistingBillingChec
   return {
     ...data,
     requiresReconciliation: data.requiresReconciliation === true,
+    recoveredByKey: data.recoveredByKey === true,
+    cancelAllowed:
+      data.cancelAllowed === true &&
+      data.status === 'pending' &&
+      data.requiresReconciliation === false,
+    intentDisposition:
+      data.intentDisposition === 'cancelled' || data.intentDisposition === 'expired'
+        ? data.intentDisposition
+        : null,
     reconciliationReason: [
       'subscription_changed',
       'competing_payment',

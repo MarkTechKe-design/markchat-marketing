@@ -6,6 +6,7 @@ import {
   prepareWorkspaceLaunch,
   resolveBillingCheckout,
   fetchExistingBillingCheckout,
+  cancelBillingCheckout,
   BillingRecoveryRequired,
 } from '../src/lib/billing-client.ts';
 import { persistCustomerSession, readCustomerSession } from '../src/lib/customer-session.ts';
@@ -263,4 +264,65 @@ test('an unresolved intent on a legacy service stops before any second initializ
     );
   }
   assert.equal(initializers, 0);
+});
+
+test('cancellation validates the reference and explicit server abandonment', async () => {
+  const checkout = {
+    reference: 'payment-reference',
+    provider: 'paystack',
+    purpose: 'subscription',
+    planId: 'starter',
+    billingCycle: 'monthly',
+    paymentMethod: 'card',
+    status: 'abandoned',
+    currency: 'KES',
+    amountKesCents: 150000,
+    authorizationUrl: null,
+    retryAllowed: true,
+    requiresReconciliation: false,
+    intentDisposition: 'cancelled',
+    cancelAllowed: false,
+  };
+  const result = await cancelBillingCheckout(
+    'https://cp.example',
+    'token',
+    checkout.reference,
+    async (url, init) => {
+      assert.equal(url, 'https://cp.example/api/v1/billing/checkout/payment-reference/cancel');
+      assert.equal(init.method, 'POST');
+      assert.equal(init.headers.Authorization, 'Bearer token');
+      assert.equal(init.body, undefined);
+      return response({ success: true, checkout });
+    }
+  );
+  assert.equal(result.intentDisposition, 'cancelled');
+  for (const change of [
+    { status: 'success' },
+    { requiresReconciliation: true },
+    { requiresReconciliation: undefined },
+    { retryAllowed: undefined },
+    { cancelAllowed: undefined },
+    { cancelAllowed: true },
+    { reference: 'other-reference' },
+    { intentDisposition: null },
+  ]) {
+    await assert.rejects(
+      cancelBillingCheckout('https://cp.example', 'token', checkout.reference, async () =>
+        response({ checkout: { ...checkout, ...change } })
+      )
+    );
+  }
+  for (const status of [401, 403, 404, 409, 429])
+    await assert.rejects(
+      cancelBillingCheckout('https://cp.example', 'token', checkout.reference, async () =>
+        response({ success: false }, status)
+      ),
+      (error) => error.status === status
+    );
+  await assert.rejects(
+    cancelBillingCheckout('https://cp.example', 'token', checkout.reference, async () => {
+      throw new Error('network lost');
+    }),
+    /network lost/
+  );
 });

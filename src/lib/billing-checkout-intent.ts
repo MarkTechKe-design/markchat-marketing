@@ -83,10 +83,16 @@ export async function beginBillingCheckoutIntent(
 export function recordBillingCheckoutReference(
   tenantId: string,
   reference: string,
+  expectedKey: string,
   storage = browserStorage()
 ): void {
   const intent = readBillingCheckoutIntent(tenantId, storage);
-  if (intent && /^[a-zA-Z0-9_-]{8,100}$/.test(reference))
+  if (
+    intent &&
+    intent.key === expectedKey &&
+    (intent.reference === null || intent.reference === reference) &&
+    /^[a-zA-Z0-9_-]{8,100}$/.test(reference)
+  )
     storage?.setItem(STORAGE_KEY, JSON.stringify({ ...intent, reference }));
 }
 
