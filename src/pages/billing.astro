@@ -187,6 +187,7 @@ const plans = [
             type="button"
             class="hidden cursor-pointer rounded font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50"
             >Cancel &amp; start new checkout</button>
+          <button id="billing-refresh-payment" type="button" class="cursor-pointer rounded font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">Refresh payment status</button>
           <a id="billing-pending-receipt" class="rounded font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">View payment receipt</a>
         <a
           id="billing-resume-payment"
@@ -687,7 +688,9 @@ const plans = [
             renderSummary();
             controller.abort();
           }
-          return current;
+          return blocker?.reference === payment.reference
+            ? parseDarajaPayment(blocker, { reference: payment.reference, purpose: 'subscription', amountKesCents: payment.amountKesCents })
+            : current;
         },
         (current) => {
           if (controller.signal.aborted || nativeController !== controller ||
@@ -905,6 +908,8 @@ const plans = [
       allowLegacyMonthly: !catalog?.billingCycles.includes('annual'),
       intent: saved,
     });
+    if (saved?.reference && !recovered)
+      throw new BillingRecoveryRequired(saved.reference);
     if (!saved || !recovered) return recovered;
     if (
       recovered.recoveredByKey === true &&
@@ -1106,11 +1111,17 @@ const plans = [
       if (current.tenant.id !== overview?.tenant.id) throw new BillingRecoveryRequired(payment.reference);
       const blocker = await recoverCheckout(current, currentToken);
       overview = current;
+      if (!supportsAnnualBilling(catalog!, current.capabilities)) {
+        annualInput.disabled = true;
+        selectInput('billingCycle', 'monthly');
+      }
       pendingCheckout = blocker;
       nativePayment = null;
       document.getElementById('billing-stk-payment')?.classList.add('hidden');
       if (!blocker) {
-        setText('billing-lifecycle-status', 'Local checkout cancelled. Review your selected quote, then choose Pay to start a new checkout.');
+        setText('billing-lifecycle-status', readBillingCheckoutIntent(current.tenant.id)
+          ? 'Local checkout cancelled. The saved request still needs review; refresh billing details before changing its quote.'
+          : 'Local checkout cancelled. Review your selected quote, then choose Pay to start a new checkout.');
       } else {
         setText('billing-lifecycle-status', 'Another payment still needs review. No new payment has been started.');
       }
@@ -1236,6 +1247,9 @@ const plans = [
     } finally {
       backBtn.disabled = false;
     }
+  });
+  document.getElementById('billing-refresh-payment')?.addEventListener('click', () => {
+    void initialize();
   });
   document.getElementById('billing-reload-btn')?.addEventListener('click', () => {
     void initialize();
