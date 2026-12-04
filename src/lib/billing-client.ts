@@ -63,8 +63,7 @@ export async function cancelBillingCheckout(
   fetcher: typeof fetch = fetch
 ): Promise<ExistingBillingCheckout> {
   if (!token) throw new RegistrationError('Please sign in to manage workspace payments.', 401);
-  if (!/^[a-zA-Z0-9_-]{8,100}$/.test(reference))
-    throw new Error('Invalid payment reference.');
+  if (!/^[a-zA-Z0-9_-]{8,100}$/.test(reference)) throw new Error('Invalid payment reference.');
   const data = await registrationRequest(
     apiUrl,
     '/api/v1/billing/checkout/' + encodeURIComponent(reference) + '/cancel',

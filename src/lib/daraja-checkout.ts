@@ -101,7 +101,10 @@ export function darajaPaymentMessage(
     };
   if (payment.status === 'abandoned' && payment.intentDisposition)
     return {
-      title: payment.intentDisposition === 'expired' ? 'Local checkout expired' : 'Local checkout cancelled',
+      title:
+        payment.intentDisposition === 'expired'
+          ? 'Local checkout expired'
+          : 'Local checkout cancelled',
       message:
         'This checkout was released locally. An earlier M-Pesa prompt may still collect funds. Do not approve the old prompt; keep this reference and review live billing before starting another payment.',
     };

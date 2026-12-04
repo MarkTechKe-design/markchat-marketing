@@ -222,8 +222,10 @@ export function parsePendingBillingCheckout(value: unknown): ExistingBillingChec
     (data.cancelAllowed !== undefined && typeof data.cancelAllowed !== 'boolean') ||
     (data.recoveredByKey !== undefined && typeof data.recoveredByKey !== 'boolean') ||
     (data.intentDisposition != null &&
-      ((data.intentDisposition !== 'cancelled' && data.intentDisposition !== 'expired') || data.status === 'pending')) ||
-    (data.retryAllowed && (data.requiresReconciliation || !['failed', 'abandoned'].includes(String(data.status)))) ||
+      ((data.intentDisposition !== 'cancelled' && data.intentDisposition !== 'expired') ||
+        data.status === 'pending')) ||
+    (data.retryAllowed &&
+      (data.requiresReconciliation || !['failed', 'abandoned'].includes(String(data.status)))) ||
     (data.cancelAllowed === true && (data.status !== 'pending' || data.requiresReconciliation)) ||
     (data.requiresReconciliation && data.authorizationUrl !== null) ||
     (data.authorizationUrl !== null &&
@@ -236,8 +238,14 @@ export function parsePendingBillingCheckout(value: unknown): ExistingBillingChec
     ...data,
     requiresReconciliation: data.requiresReconciliation === true,
     recoveredByKey: data.recoveredByKey === true,
-    cancelAllowed: data.cancelAllowed === true && data.status === 'pending' && data.requiresReconciliation === false,
-    intentDisposition: data.intentDisposition === 'cancelled' || data.intentDisposition === 'expired' ? data.intentDisposition : null,
+    cancelAllowed:
+      data.cancelAllowed === true &&
+      data.status === 'pending' &&
+      data.requiresReconciliation === false,
+    intentDisposition:
+      data.intentDisposition === 'cancelled' || data.intentDisposition === 'expired'
+        ? data.intentDisposition
+        : null,
     reconciliationReason: [
       'subscription_changed',
       'competing_payment',
