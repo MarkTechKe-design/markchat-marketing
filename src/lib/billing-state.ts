@@ -191,6 +191,7 @@ export type ExistingBillingCheckout = BillingCheckout & {
   status: 'pending' | 'success' | 'failed' | 'abandoned';
   requiresReconciliation: boolean;
   reconciliationReason: string | null;
+  recoveredByKey?: boolean;
   cancelAllowed?: boolean;
   intentDisposition?: 'cancelled' | 'expired' | null;
 };
@@ -209,6 +210,15 @@ export function parsePendingBillingCheckout(value: unknown): ExistingBillingChec
     data.purpose !== 'subscription' ||
     data.currency !== 'KES' ||
     !positiveInteger(data.amountKesCents) ||
+    typeof data.requiresReconciliation !== 'boolean' ||
+    typeof data.retryAllowed !== 'boolean' ||
+    (data.cancelAllowed !== undefined && typeof data.cancelAllowed !== 'boolean') ||
+    (data.recoveredByKey !== undefined && typeof data.recoveredByKey !== 'boolean') ||
+    (data.intentDisposition != null &&
+      (!['cancelled', 'expired'].includes(String(data.intentDisposition)) || data.status === 'pending')) ||
+    (data.retryAllowed && (data.requiresReconciliation || !['failed', 'abandoned'].includes(String(data.status)))) ||
+    (data.cancelAllowed === true && (data.status !== 'pending' || data.requiresReconciliation)) ||
+    (data.requiresReconciliation && data.authorizationUrl !== null) ||
     (data.authorizationUrl !== null &&
       (data.status !== 'pending' || !registrationCheckoutUrl(data.authorizationUrl)))
   )
@@ -218,6 +228,7 @@ export function parsePendingBillingCheckout(value: unknown): ExistingBillingChec
   return {
     ...data,
     requiresReconciliation: data.requiresReconciliation === true,
+    recoveredByKey: data.recoveredByKey === true,
     cancelAllowed: data.cancelAllowed === true && data.status === 'pending' && data.requiresReconciliation === false,
     intentDisposition: data.intentDisposition === 'cancelled' || data.intentDisposition === 'expired' ? data.intentDisposition : null,
     reconciliationReason: [

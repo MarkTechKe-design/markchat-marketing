@@ -7,6 +7,7 @@ export type DarajaPayment = {
   currency: 'KES';
   status: 'pending' | 'success' | 'failed' | 'abandoned';
   stkStatus: 'pending' | 'success' | 'failed' | 'cancelled' | 'timeout' | null;
+  intentDisposition?: 'cancelled' | 'expired' | null;
   retryAllowed: boolean;
   requiresReconciliation: boolean;
   reconciliationReason: string | null;
@@ -36,6 +37,8 @@ export function parseDarajaPayment(
     (data.stkStatus !== null &&
       data.stkStatus !== undefined &&
       !['pending', 'success', 'failed', 'cancelled', 'timeout'].includes(data.stkStatus)) ||
+    (data.intentDisposition != null &&
+      (!['cancelled', 'expired'].includes(data.intentDisposition) || data.status === 'pending')) ||
     typeof data.requiresReconciliation !== 'boolean' ||
     typeof data.retryAllowed !== 'boolean' ||
     (data.retryAllowed && data.status !== 'failed' && data.status !== 'abandoned') ||
@@ -56,6 +59,7 @@ export function parseDarajaPayment(
     currency: 'KES',
     status: data.status as DarajaPayment['status'],
     stkStatus: data.stkStatus || null,
+    intentDisposition: data.intentDisposition ?? null,
     retryAllowed: data.retryAllowed,
     requiresReconciliation: data.requiresReconciliation,
     reconciliationReason: [
@@ -95,6 +99,12 @@ export function darajaPaymentMessage(
         'MarkChat support must review this reference before any further payment. Keep your reference and do not pay again.' +
         refundNote,
     };
+  if (payment.status === 'abandoned' && payment.intentDisposition)
+    return {
+      title: payment.intentDisposition === 'expired' ? 'Local checkout expired' : 'Local checkout cancelled',
+      message:
+        'This checkout was released locally. An earlier M-Pesa prompt may still collect funds. Do not approve the old prompt; keep this reference and review live billing before starting another payment.',
+    };
   if (payment.status === 'failed' || payment.status === 'abandoned')
     return {
       title:
@@ -104,7 +114,7 @@ export function darajaPaymentMessage(
             ? 'M-Pesa request timed out'
             : 'M-Pesa payment not completed',
       message: payment.retryAllowed
-        ? 'The payment service confirmed that this attempt did not complete. Review the saved payment before choosing to try again.'
+        ? 'This attempt is no longer active locally. Review the saved payment and provider result before choosing to try again.'
         : 'This attempt did not complete. Keep this reference and contact MarkChat support before starting another payment.',
     };
   if (exhausted || payment.requiresReconciliation)

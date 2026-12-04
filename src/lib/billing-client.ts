@@ -73,10 +73,17 @@ export async function cancelBillingCheckout(
   );
   const checkout = parsePendingBillingCheckout(data.checkout);
   if (
-    !checkout || checkout.reference !== reference || checkout.status !== 'abandoned' ||
-    checkout.requiresReconciliation || checkout.authorizationUrl !== null ||
-    !checkout.intentDisposition || checkout.retryAllowed !== true
-  ) throw new BillingRecoveryRequired(reference);
+    data.success !== true ||
+    !checkout ||
+    checkout.reference !== reference ||
+    checkout.status !== 'abandoned' ||
+    checkout.requiresReconciliation !== false ||
+    checkout.authorizationUrl !== null ||
+    !checkout.intentDisposition ||
+    checkout.retryAllowed !== true ||
+    (data.checkout as Record<string, unknown>).cancelAllowed !== false
+  )
+    throw new BillingRecoveryRequired(reference);
   return checkout;
 }
 
