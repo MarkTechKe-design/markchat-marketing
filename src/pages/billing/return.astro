@@ -279,7 +279,6 @@ const steps = [
     darajaPaymentMessage,
     type DarajaPayment,
   } from '@/lib/daraja-checkout';
-  import { clearBillingCheckoutIntent } from '@/lib/billing-checkout-intent';
   import {
     billingLoginDestination,
     formatKes,
@@ -801,17 +800,17 @@ const steps = [
           return;
         }
         if (progress.failed) {
-          clearBillingCheckoutIntent(progress.reference);
           const copy = nativePayment ? darajaPaymentMessage(nativePayment) : null;
           showFailed(
             copy
               ? copy.title + '. ' + copy.message
-              : 'The provider confirmed that this payment failed or was abandoned. No subscription activation was confirmed.'
+              : tx?.intentDisposition === 'cancelled' || tx?.intentDisposition === 'expired'
+                ? 'This checkout was released locally. Provider collection may still occur. Keep the reference and review live billing before paying again.'
+                : 'This payment is no longer active locally. No subscription activation was confirmed.'
           );
           return;
         }
         if (progress.paymentVerified) {
-          if (!progress.requiresReconciliation) clearBillingCheckoutIntent(progress.reference);
           const receiptRef = document.getElementById('receipt-ref');
           const receiptAmount = document.getElementById('receipt-amount');
           if (receiptRef) receiptRef.textContent = progress.reference;

@@ -668,14 +668,27 @@ const plans = [
     nativeCheck.disabled = true;
     try {
       const result = await pollDarajaPayment(
-        () =>
-          fetchDarajaPaymentStatus(
+        async () => {
+          const current = await fetchDarajaPaymentStatus(
             apiUrl,
             payment,
             { customerToken: verifiedToken },
             fetch,
             controller.signal
-          ),
+          );
+          controller.signal.throwIfAborted();
+          const blocker = await fetchExistingBillingCheckout(apiUrl, verifiedToken, { accountId });
+          controller.signal.throwIfAborted();
+          if (blocker && blocker.reference !== payment.reference) {
+            pendingCheckout = blocker;
+            nativePayment = null;
+            document.getElementById('billing-stk-payment')?.classList.add('hidden');
+            renderPendingBanner();
+            renderSummary();
+            controller.abort();
+          }
+          return current;
+        },
         (current) => {
           if (controller.signal.aborted || nativeController !== controller ||
               pendingCheckout?.reference !== current.reference) return;
@@ -685,11 +698,7 @@ const plans = [
             renderSummary();
           }
           renderNativePayment(current);
-          if (
-            !current.requiresReconciliation &&
-            (current.status === 'failed' || current.status === 'abandoned')
-          )
-            clearBillingCheckoutIntent(current.reference);
+          // Receipt polling cannot authorize release of the tenant-wide blocker.
         },
         { signal: controller.signal }
       );
@@ -823,6 +832,7 @@ const plans = [
       );
     const approvalRequired = !!overview.subscription && overview.capabilities.canChangePlan !== true &&
       quote.id !== overview.subscription.planId;
+    checkoutBtn.type = pendingCheckout ? 'button' : 'submit';
     checkoutBtn.disabled = submitting || cancelling || refreshRequired ||
       (!pendingCheckout && (overview.capabilities.canCheckout === false || approvalRequired));
     if (!submitting && !cancelling)
@@ -886,6 +896,37 @@ const plans = [
     if (input) input.checked = true;
   }
 
+  // A terminal receipt releases a saved key only when the server attests
+  // its binding and an independent tenant-wide lookup finds no blocker.
+  async function recoverCheckout(current: BillingOverview, verifiedToken: string) {
+    const saved = readBillingCheckoutIntent(current.tenant.id);
+    const recovered = await fetchExistingBillingCheckout(apiUrl, verifiedToken, {
+      accountId,
+      allowLegacyMonthly: !catalog?.billingCycles.includes('annual'),
+      intent: saved,
+    });
+    if (!saved || !recovered) return recovered;
+    if (
+      recovered.recoveredByKey === true &&
+      (saved.reference === null || saved.reference === recovered.reference)
+    ) {
+      recordBillingCheckoutReference(current.tenant.id, recovered.reference, saved.key);
+      if (
+        !recovered.requiresReconciliation &&
+        (recovered.status === 'success' ||
+          (['failed', 'abandoned'].includes(recovered.status) && recovered.retryAllowed === true))
+      ) {
+        const blocker = await fetchExistingBillingCheckout(apiUrl, verifiedToken, { accountId });
+        if (!blocker) {
+          clearBillingCheckoutIntent(saved.key);
+          setText('billing-lifecycle-status', 'Earlier checkout reviewed. Confirm your selected quote before paying again.');
+        }
+        return blocker;
+      }
+    }
+    return recovered;
+  }
+
   async function initialize() {
     if (loading || submitting || cancelling) return;
     loading = true;
@@ -924,12 +965,8 @@ const plans = [
       ]);
       catalog = parseBillingCatalog(plansData);
       overview = current;
+      pendingCheckout = await recoverCheckout(current, token);
       const savedIntent = readBillingCheckoutIntent(current.tenant.id);
-      pendingCheckout = await fetchExistingBillingCheckout(apiUrl, token, {
-        accountId,
-        allowLegacyMonthly: !catalog.billingCycles.includes('annual'),
-        intent: savedIntent,
-      });
       setText('workspace-name', current.tenant.name);
       setText(
         'current-plan-name',
@@ -981,17 +1018,7 @@ const plans = [
       const resumePayment = document.getElementById('billing-resume-payment') as HTMLAnchorElement;
       resumePayment.classList.add('hidden');
       resumePayment.removeAttribute('href');
-      if (pendingCheckout?.status === 'abandoned' && pendingCheckout.intentDisposition &&
-          !pendingCheckout.requiresReconciliation && pendingCheckout.retryAllowed === true) {
-        const historical = pendingCheckout;
-        pendingCheckout = await fetchExistingBillingCheckout(apiUrl, token, { accountId });
-        if (!pendingCheckout) {
-          clearBillingCheckoutIntent(historical.reference);
-          if (savedIntent && savedIntent.reference === historical.reference) clearBillingCheckoutIntent(savedIntent.key);
-          setText('billing-lifecycle-status', 'Your earlier checkout was released locally. Review your selected quote before paying again.');
-        }
-      }
-      const heldSelection = pendingCheckout || savedIntent?.selection;
+      const heldSelection = !pendingCheckout ? savedIntent?.selection : null;
       if (heldSelection) {
         selectInput('planSelect', heldSelection.planId);
         selectInput('billingCycle', heldSelection.billingCycle);
@@ -999,8 +1026,6 @@ const plans = [
       }
       if (pendingCheckout) {
         document.getElementById('billing-upgrade-context')?.classList.add('hidden');
-        if (savedIntent?.reference === pendingCheckout.reference)
-          recordBillingCheckoutReference(current.tenant.id, pendingCheckout.reference);
         setText(
           'billing-pending-heading',
           pendingCheckout.status === 'success' && pendingCheckout.requiresReconciliation
@@ -1077,17 +1102,14 @@ const plans = [
     nativeController = null;
     try {
       await cancelBillingCheckout(apiUrl, currentToken, payment.reference);
-      const [current, blocker] = await Promise.all([
-        fetchBillingSubscription(apiUrl, currentToken, accountId),
-        fetchExistingBillingCheckout(apiUrl, currentToken, { accountId }),
-      ]);
+      const current = await fetchBillingSubscription(apiUrl, currentToken, accountId);
       if (current.tenant.id !== overview?.tenant.id) throw new BillingRecoveryRequired(payment.reference);
+      const blocker = await recoverCheckout(current, currentToken);
       overview = current;
       pendingCheckout = blocker;
       nativePayment = null;
       document.getElementById('billing-stk-payment')?.classList.add('hidden');
       if (!blocker) {
-        clearBillingCheckoutIntent(payment.reference);
         setText('billing-lifecycle-status', 'Local checkout cancelled. Review your selected quote, then choose Pay to start a new checkout.');
       } else {
         setText('billing-lifecycle-status', 'Another payment still needs review. No new payment has been started.');
@@ -1102,6 +1124,10 @@ const plans = [
       renderPendingBanner();
       renderSummary();
     }
+  });
+  checkoutBtn.addEventListener('click', () => {
+    if (pendingCheckout && !submitting && !cancelling)
+      window.location.assign('/billing/return?reference=' + encodeURIComponent(pendingCheckout.reference));
   });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -1153,7 +1179,8 @@ const plans = [
         });
         return validateBillingCheckout(response, quote);
       });
-      recordBillingCheckoutReference(currentOverview.tenant.id, destination.reference);
+      if (!existingCheckout && requestKey)
+        recordBillingCheckoutReference(currentOverview.tenant.id, destination.reference, requestKey);
       if (destination.native && !existingCheckout) {
         pendingCheckout = {
           ...destination.native,
@@ -1164,9 +1191,12 @@ const plans = [
         };
         pendingCheckout = await fetchExistingBillingCheckout(apiUrl, currentToken, { accountId }) || pendingCheckout;
         renderPendingBanner();
-        renderNativePayment(destination.native);
-        document.getElementById('billing-stk-payment')?.focus();
-        void monitorNativePayment(destination.native, currentToken);
+        if (pendingCheckout.provider === 'daraja') {
+          const active = parseDarajaPayment(pendingCheckout);
+          renderNativePayment(active);
+          document.getElementById('billing-stk-payment')?.focus();
+          void monitorNativePayment(active, currentToken);
+        }
         return;
       }
       checkoutBtn.disabled = true;
@@ -1178,7 +1208,7 @@ const plans = [
         requestKey &&
         newRequestKey &&
         error instanceof RegistrationError &&
-        [400, 401, 403, 404, 422, 429].includes(error.status)
+        [400, 401, 403, 404, 422].includes(error.status)
       )
         clearBillingCheckoutIntent(requestKey);
       handleError(error, true);
