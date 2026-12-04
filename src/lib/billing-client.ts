@@ -55,6 +55,31 @@ export async function fetchExistingBillingCheckout(
   }
 }
 
+/** A response is not abandonment unless the same reference is explicitly released. */
+export async function cancelBillingCheckout(
+  apiUrl: string,
+  token: string,
+  reference: string,
+  fetcher: typeof fetch = fetch
+): Promise<ExistingBillingCheckout> {
+  if (!token) throw new RegistrationError('Please sign in to manage workspace payments.', 401);
+  if (!/^[a-zA-Z0-9_-]{8,100}$/.test(reference))
+    throw new Error('Invalid payment reference.');
+  const data = await registrationRequest(
+    apiUrl,
+    '/api/v1/billing/checkout/' + encodeURIComponent(reference) + '/cancel',
+    { method: 'POST', headers: { Authorization: `Bearer ${token}` } },
+    fetcher
+  );
+  const checkout = parsePendingBillingCheckout(data.checkout);
+  if (
+    !checkout || checkout.reference !== reference || checkout.status !== 'abandoned' ||
+    checkout.requiresReconciliation || checkout.authorizationUrl !== null ||
+    !checkout.intentDisposition || checkout.retryAllowed !== true
+  ) throw new BillingRecoveryRequired(reference);
+  return checkout;
+}
+
 export type BillingOverview = {
   tenant: { id: string; name: string; chatwootAccountId: number | string | null };
   subscription: {

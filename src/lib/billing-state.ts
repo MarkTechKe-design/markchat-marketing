@@ -191,6 +191,8 @@ export type ExistingBillingCheckout = BillingCheckout & {
   status: 'pending' | 'success' | 'failed' | 'abandoned';
   requiresReconciliation: boolean;
   reconciliationReason: string | null;
+  cancelAllowed?: boolean;
+  intentDisposition?: 'cancelled' | 'expired' | null;
 };
 
 export function parsePendingBillingCheckout(value: unknown): ExistingBillingCheckout | null {
@@ -216,6 +218,8 @@ export function parsePendingBillingCheckout(value: unknown): ExistingBillingChec
   return {
     ...data,
     requiresReconciliation: data.requiresReconciliation === true,
+    cancelAllowed: data.cancelAllowed === true && data.status === 'pending' && data.requiresReconciliation === false,
+    intentDisposition: data.intentDisposition === 'cancelled' || data.intentDisposition === 'expired' ? data.intentDisposition : null,
     reconciliationReason: [
       'subscription_changed',
       'competing_payment',
