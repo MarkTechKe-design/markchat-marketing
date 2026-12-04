@@ -25,13 +25,15 @@ export async function registrationRequest(
   init: RequestOptions = {},
   fetcher: Fetcher = fetch
 ): Promise<JsonRecord> {
+  const signal = init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000);
   const response = await fetcher(apiUrl.replace(/\/$/, '') + path, {
     ...init,
     cache: 'no-store',
     headers: { Accept: 'application/json', ...init.headers },
-    signal: init.signal || AbortSignal.timeout(15000),
+    signal,
   });
-  const envelope = await response.json().catch(() => ({}));
+  const envelope = await response.json();
+  signal.throwIfAborted();
   if (!response.ok || envelope.success === false) {
     const message =
       typeof envelope.message === 'string' && !/stack|\bat .+\(.+:\d+/i.test(envelope.message)
