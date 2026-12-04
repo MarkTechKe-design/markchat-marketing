@@ -92,6 +92,7 @@ export type BillingOverview = {
     planId: string;
     status: string;
     billingCycle: string;
+    paymentMethod?: 'mpesa' | 'card' | null;
     currentPeriodEnd: string | null;
   } | null;
   plan: { id: string; name: string } | null;
@@ -135,6 +136,10 @@ export async function fetchBillingSubscription(
       403,
       'BILLING_ACCOUNT_MISMATCH'
     );
+  if (overview.subscription) {
+    const method = overview.subscription.paymentMethod;
+    overview.subscription.paymentMethod = method === 'mpesa' || method === 'card' ? method : null;
+  }
   overview.capabilities ||= {};
   return overview;
 }
