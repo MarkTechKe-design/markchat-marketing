@@ -650,6 +650,7 @@ const plans = [
   const phoneInput = document.getElementById('billingPhone') as HTMLInputElement;
   const preferenceButtons = ['save-billing-preferences', 'remove-billing-phone', 'clear-billing-preferences'].map(id => document.getElementById(id) as HTMLButtonElement);
   let preferenceVersion = 0;
+  let preferenceIdentity = 0;
   let savedPreferences: { paymentMethod: 'mpesa' | 'card' | null; mpesaPhone: string | null } = { paymentMethod: null, mpesaPhone: null };
   let preferenceReady = false;
   let preferenceBusy = false;
@@ -1019,6 +1020,17 @@ const plans = [
     nativeController = null;
     nativePayment = null;
     document.getElementById('billing-stk-payment')?.classList.add('hidden');
+    preferenceIdentity++;
+    preferenceVersion++;
+    preferenceReady = false;
+    preferenceBusy = false;
+    savedPreferences = { paymentMethod: null, mpesaPhone: null };
+    phoneInput.value = '';
+    phoneInput.setCustomValidity('');
+    phoneInput.removeAttribute('aria-invalid');
+    selectInput('paymentMethod', 'mpesa');
+    setText('billing-preference-status', '');
+    preferenceButtons.forEach(button => { button.disabled = true; });
     token = null;
     catalog = null;
     overview = null;
@@ -1053,6 +1065,7 @@ const plans = [
       const savedIntent = readBillingCheckoutIntent(current.tenant.id);
       const version = preferenceVersion;
       const preferenceToken = token;
+      const identity = preferenceIdentity;
       preferenceReady = false;
       preferenceButtons.forEach(button => { button.disabled = true; });
       if (!savedIntent && !pendingCheckout && ['mpesa', 'card'].includes(current.subscription?.paymentMethod || ''))
@@ -1060,11 +1073,8 @@ const plans = [
       void registrationRequest(apiUrl, '/api/v1/billing/preferences', {
         headers: { Authorization: `Bearer ${preferenceToken}` },
       }).then(data => {
-        if (token !== preferenceToken || overview !== current) return;
-        savedPreferences = {
-          paymentMethod: data.paymentMethod === 'card' || data.paymentMethod === 'mpesa' ? data.paymentMethod : null,
-          mpesaPhone: typeof data.mpesaPhone === 'string' ? normalizeKenyanPhone(data.mpesaPhone) : null,
-        };
+        if (identity !== preferenceIdentity || token !== preferenceToken || overview !== current) return;
+        savedPreferences = parsePreferences(data);
         preferenceReady = true;
         preferenceButtons.forEach(button => { button.disabled = preferenceBusy; });
         if (version === preferenceVersion && !savedIntent && !pendingCheckout && !submitting) {
@@ -1073,7 +1083,7 @@ const plans = [
           renderSummary();
         }
       }).catch(() => {
-        if (token === preferenceToken && overview === current)
+        if (identity === preferenceIdentity && token === preferenceToken && overview === current)
           setText('billing-preference-status', 'Saved preferences unavailable. You can still use checkout.');
       });
       setText('workspace-name', current.tenant.name);
@@ -1193,9 +1203,18 @@ const plans = [
 
   form.addEventListener('input', () => { preferenceVersion++; });
   form.addEventListener('change', () => { preferenceVersion++; });
+  function parsePreferences(data: Record<string, unknown>): typeof savedPreferences {
+    const method = data.paymentMethod;
+    const phone = data.mpesaPhone;
+    if (data.success !== true || (method !== null && method !== 'card' && method !== 'mpesa') ||
+        (phone !== null && (typeof phone !== 'string' || !/^\+254[17]\d{8}$/.test(phone))))
+      throw new Error('Invalid preference response');
+    return { paymentMethod: method, mpesaPhone: phone };
+  }
   async function savePreferences(action: number) {
     if (!token || !overview || !preferenceReady || preferenceBusy) return;
     const identity = token;
+    const generation = preferenceIdentity;
     const workspace = overview;
     const version = ++preferenceVersion;
     const method = selected('paymentMethod') as 'mpesa' | 'card';
@@ -1210,12 +1229,15 @@ const plans = [
     preferenceBusy = true;
     preferenceButtons.forEach(button => { button.disabled = true; });
     try {
-      await registrationRequest(apiUrl, '/api/v1/billing/preferences', {
+      const response = await registrationRequest(apiUrl, '/api/v1/billing/preferences', {
         method: 'PUT', headers: { Authorization: `Bearer ${identity}`, 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      if (token !== identity || overview !== workspace) return;
-      savedPreferences = payload;
+      if (generation !== preferenceIdentity || token !== identity || overview !== workspace) return;
+      const confirmed = parsePreferences(response);
+      if (confirmed.paymentMethod !== payload.paymentMethod || confirmed.mpesaPhone !== payload.mpesaPhone)
+        throw new Error('Preference update not confirmed');
+      savedPreferences = confirmed;
       if (version === preferenceVersion && action !== 0 && !pendingCheckout && !readBillingCheckoutIntent(workspace.tenant.id)) {
         phoneInput.value = '';
         phoneInput.setCustomValidity('');
@@ -1223,11 +1245,15 @@ const plans = [
       }
       setText('billing-preference-status', 'Preferences updated. No payment was initiated.');
     } catch {
-      if (token === identity && overview === workspace)
-        setText('billing-preference-status', 'Preferences could not be saved. Try again.');
+      if (generation === preferenceIdentity && token === identity && overview === workspace) {
+        preferenceReady = false;
+        setText('billing-preference-status', 'Save outcome unknown. Reload billing to recover saved preferences before editing again.');
+      }
     } finally {
-      preferenceBusy = false;
-      preferenceButtons.forEach(button => { button.disabled = !preferenceReady; });
+      if (generation === preferenceIdentity) {
+        preferenceBusy = false;
+        preferenceButtons.forEach(button => { button.disabled = !preferenceReady; });
+      }
     }
   }
   preferenceButtons.forEach((button, index) => button.addEventListener('click', () => void savePreferences(index)));
