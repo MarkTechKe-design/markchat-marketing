@@ -283,7 +283,16 @@ test('cancellation validates the reference and explicit server abandonment', asy
       return response({ success: true, checkout });
     });
   assert.equal(result.intentDisposition, 'cancelled');
-  for (const change of [{ status: 'success' }, { requiresReconciliation: true }, { reference: 'other-reference' }, { intentDisposition: null }]) {
+  for (const change of [
+    { status: 'success' },
+    { requiresReconciliation: true },
+    { requiresReconciliation: undefined },
+    { retryAllowed: undefined },
+    { cancelAllowed: undefined },
+    { cancelAllowed: true },
+    { reference: 'other-reference' },
+    { intentDisposition: null },
+  ]) {
     await assert.rejects(cancelBillingCheckout('https://cp.example', 'token', checkout.reference,
       async () => response({ checkout: { ...checkout, ...change } })));
   }

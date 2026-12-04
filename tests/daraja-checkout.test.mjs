@@ -539,3 +539,16 @@ test('native and hosted pending registration recovery ignore a changed invalid p
     assert.equal(progress.payment.reference, 'native-reference-1');
   }
 });
+
+test('local cancellation and expiration never claim provider-confirmed failure', () => {
+  for (const intentDisposition of ['cancelled', 'expired']) {
+    const payment = nativeHelpers.parseDarajaPayment(
+      nativeCheckout({ status: 'abandoned', retryAllowed: true, intentDisposition })
+    );
+    assert.equal(payment.intentDisposition, intentDisposition);
+    const copy = nativeHelpers.darajaPaymentMessage(payment);
+    assert.match(copy.title, /local checkout/i);
+    assert.match(copy.message, /may still collect funds/i);
+    assert.doesNotMatch(copy.message, /provider confirmed/i);
+  }
+});
