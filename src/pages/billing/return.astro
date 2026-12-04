@@ -334,7 +334,10 @@ const steps = [
   let checking = false;
   let lifetime: ReturnType<typeof createVerificationLifetime> | null = null;
   let leaving = false;
-  const stopChecking = () => { leaving = true; lifetime?.stop(); };
+  const stopChecking = () => {
+    leaving = true;
+    lifetime?.stop();
+  };
   window.addEventListener('pagehide', stopChecking);
   pendingResume.addEventListener('click', stopChecking);
   let verifiedRegistrationToken: string | null = null;
@@ -550,7 +553,11 @@ const steps = [
     const deadline = Date.now() + 65000;
     let lastProgress: RegistrationPaymentProgress | null = null;
     let lastRequired: RegistrationPaymentPurpose | null = null;
-    for (let attempt = 0; attempt < 30 && Date.now() < deadline && !scope?.signal.aborted; attempt++) {
+    for (
+      let attempt = 0;
+      attempt < 30 && Date.now() < deadline && !scope?.signal.aborted;
+      attempt++
+    ) {
       try {
         // A returned reference may belong to a settled earlier gate. Recover it
         // with the registration capability before discovering the next gate.
@@ -567,10 +574,16 @@ const steps = [
             { fetcher }
           );
           if (recordedProgress.kind === 'stk') {
-            const native = await fetchDarajaPaymentStatus(apiUrl, recordedProgress.payment, {
-              registrationId: registration.registrationId,
-              verificationToken: registration.verificationToken || '',
-            }, fetcher, scope?.signal);
+            const native = await fetchDarajaPaymentStatus(
+              apiUrl,
+              recordedProgress.payment,
+              {
+                registrationId: registration.registrationId,
+                verificationToken: registration.verificationToken || '',
+              },
+              fetcher,
+              scope?.signal
+            );
             recordedProgress = registrationDarajaProgress(native);
             if (recordedProgress.kind === 'stk')
               showPaymentProgress(recordedProgress, pending.purpose);
@@ -689,7 +702,12 @@ const steps = [
       if (!registrationId || !/^[a-zA-Z0-9_-]{1,100}$/.test(registrationId))
         throw new Error('The completed workspace setup reference could not be verified.');
       const [statusData, overview] = await Promise.all([
-        registrationRequest(apiUrl, '/api/v1/registration/' + encodeURIComponent(registrationId), {}, fetcher),
+        registrationRequest(
+          apiUrl,
+          '/api/v1/registration/' + encodeURIComponent(registrationId),
+          {},
+          fetcher
+        ),
         fetchBillingSubscription(apiUrl, token, null, fetcher),
       ]);
       scope?.guard();
@@ -784,7 +802,11 @@ const steps = [
     let paymentConfirmed = false;
     let nativePayment: DarajaPayment | null = null;
     const deadline = Date.now() + 65000;
-    for (let attempt = 0; attempt < 20 && Date.now() < deadline && !scope?.signal.aborted; attempt++) {
+    for (
+      let attempt = 0;
+      attempt < 20 && Date.now() < deadline && !scope?.signal.aborted;
+      attempt++
+    ) {
       try {
         const body = await registrationRequest(
           apiUrl,
@@ -854,7 +876,7 @@ const steps = [
         if (progress.entitlementsSynced) {
           // A receipt never supplies the launch link. Request it using the authenticated customer session.
           const prepared = await prepareWorkspaceLaunch(apiUrl, token, fetcher);
-      scope?.guard();
+          scope?.guard();
           progress = subscriptionSettlement(tx, reference!, prepared.url);
           setSteps(progress.paymentVerified, progress.entitlementsSynced, progress.launchUrl);
           if (progress.workspaceReady) {
@@ -920,13 +942,17 @@ const steps = [
           );
       } else if (reference) await checkSubscriptionReceipt();
     } catch {
-      if (!leaving) showPending('Verification was interrupted or timed out. Keep your payment reference and check again. Do not pay twice.');
+      if (!leaving)
+        showPending(
+          'Verification was interrupted or timed out. Keep your payment reference and check again. Do not pay twice.'
+        );
     } finally {
       lifetime?.stop();
       lifetime = null;
       checking = false;
       retryStatus.disabled = false;
-      if (pendingResume.textContent === 'Stop checking and return') pendingResume.textContent = 'Return to billing';
+      if (pendingResume.textContent === 'Stop checking and return')
+        pendingResume.textContent = 'Return to billing';
     }
   }
   retryStatus.addEventListener('click', () => void runStatusCheck());

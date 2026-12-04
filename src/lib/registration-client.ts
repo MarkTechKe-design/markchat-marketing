@@ -25,7 +25,9 @@ export async function registrationRequest(
   init: RequestOptions = {},
   fetcher: Fetcher = fetch
 ): Promise<JsonRecord> {
-  const signal = init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000);
+  const signal = init.signal
+    ? AbortSignal.any([init.signal, AbortSignal.timeout(15000)])
+    : AbortSignal.timeout(15000);
   const response = await fetcher(apiUrl.replace(/\/$/, '') + path, {
     ...init,
     cache: 'no-store',
