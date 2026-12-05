@@ -1,5 +1,7 @@
 # Deployment
 
+> **MarkChat release boundary:** Cloudflare Pages remains the intended public Marketing host; private staging is planned separately in the Control Plane `docs/VPS_PRODUCTION_READINESS_RUNBOOK.md`. This template guide is not authorization to deploy, enable production builds, configure another authentication provider, publish private CMS resources, or activate Google/Core/payment integrations. Existing MarkChat identity, billing and CMS authorization contracts take precedence over the generic examples below. Use the pinned Node version, `npm ci`, and verified isolated acceptance before any separately approved staging deployment.
+
 Build your site for production:
 
 ```bash

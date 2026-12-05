@@ -63,7 +63,7 @@ describe('MarkChat Authentication & Registration UI (Distraction-Free AuthLayout
     assert.ok(content.includes('Back to MarkChat'), 'micro-footer must have link Back to MarkChat');
     assert.ok(content.includes('Terms'), 'micro-footer must have Terms link');
     assert.ok(content.includes('Privacy (KDPA)'), 'micro-footer must have Privacy (KDPA) link');
-    assert.ok(content.includes('KDPA 2019 Compliant'), 'micro-footer must have KDPA 2019 badge');
+    assert.doesNotMatch(content, /KDPA 2019 Compliant|256-Bit TLS/, 'unverified compliance and encryption claims must not be advertised');
   });
 
   test('SocialAuthButtons includes Google OAuth and strictly excludes GitHub', () => {
