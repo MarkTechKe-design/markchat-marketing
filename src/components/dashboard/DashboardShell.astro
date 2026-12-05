@@ -123,6 +123,10 @@ const { breadcrumbs } = Astro.props;
     }
   }
 
+  :global(body:has(#mobile-nav[open])) {
+    overflow: hidden;
+  }
+
   /* Smooth transition for sidebar collapse */
   .dashboard-content {
     transition:
@@ -149,13 +153,22 @@ const { breadcrumbs } = Astro.props;
    */
 
   // Initialize dashboard shell
+  let shellBound = false;
   function initDashboardShell() {
     // Check if sidebar is collapsed from localStorage
-    const isCollapsed = localStorage.getItem('dashboard-sidebar-collapsed') === 'true';
+    let isCollapsed = false;
+    try {
+      isCollapsed = localStorage.getItem('dashboard-sidebar-collapsed') === 'true';
+    } catch {
+      /* The dashboard remains usable if browser storage is unavailable. */
+    }
 
     if (isCollapsed) {
       document.documentElement.classList.add('sidebar-collapsed');
     }
+
+    if (shellBound) return;
+    shellBound = true;
 
     // Listen for sidebar collapse events
     document.addEventListener('sidebar-toggle', ((e: CustomEvent<{ collapsed: boolean }>) => {
@@ -168,16 +181,7 @@ const { breadcrumbs } = Astro.props;
       }
     }) as (e: Event) => void);
 
-    // Listen for mobile nav toggle events
-    document.addEventListener('mobile-nav-toggle', ((e: CustomEvent<{ open: boolean }>) => {
-      const open = e.detail.open;
-
-      if (open) {
-        document.body.style.overflow = 'hidden';
-      } else {
-        document.body.style.overflow = '';
-      }
-    }) as (e: Event) => void);
+    // The native dialog owns focus isolation; CSS owns its scroll lock.
   }
 
   // Initialize on page load

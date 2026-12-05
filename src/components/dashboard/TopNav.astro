@@ -35,6 +35,7 @@ import UserMenu from './UserMenu.astro';
       id="mobile-menu-button"
       aria-label="Open navigation menu"
       aria-expanded="false"
+      aria-controls="mobile-nav"
       class="mobile-menu-btn md:hidden p-2 rounded-md hover:bg-surface transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
       <Icon name="lucide:menu" class="w-6 h-6 text-text" />
@@ -221,29 +222,24 @@ import UserMenu from './UserMenu.astro';
   function initTopNav() {
     const mobileMenuButton = document.getElementById('mobile-menu-button');
 
-    if (mobileMenuButton) {
+    if (mobileMenuButton && mobileMenuButton.dataset.navBound !== 'true') {
+      mobileMenuButton.dataset.navBound = 'true';
       mobileMenuButton.addEventListener('click', () => {
         // Dispatch custom event to open mobile navigation
         const isExpanded = mobileMenuButton.getAttribute('aria-expanded') === 'true';
         const newState = !isExpanded;
 
-        mobileMenuButton.setAttribute('aria-expanded', String(newState));
-
-        // Dispatch event for MobileNav component to listen to
-        if (newState) {
-          document.dispatchEvent(new CustomEvent('open-mobile-nav'));
-        }
+        document.dispatchEvent(new CustomEvent(newState ? 'open-mobile-nav' : 'close-mobile-nav'));
       });
     }
-
-    // Listen for mobile nav toggle events to update button state
-    document.addEventListener('mobile-nav-toggle', (e: Event) => {
-      const customEvent = e as CustomEvent<{ open: boolean }>;
-      if (mobileMenuButton) {
-        mobileMenuButton.setAttribute('aria-expanded', String(customEvent.detail.open));
-      }
-    });
   }
+
+  document.addEventListener('mobile-nav-toggle', (e: Event) => {
+    const customEvent = e as CustomEvent<{ open: boolean }>;
+    document
+      .getElementById('mobile-menu-button')
+      ?.setAttribute('aria-expanded', String(customEvent.detail.open));
+  });
 
   // Initialize on page load
   if (document.readyState === 'loading') {
