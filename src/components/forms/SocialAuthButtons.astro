@@ -24,7 +24,7 @@ const controlPlaneUrl =
   'http://localhost:5000';
 const resolvedGoogleUrl =
   googleUrl || `${controlPlaneUrl}/api/v1/auth/google/start?mode=${variant}`;
-const googleLabel = 'Continue with Google';
+const googleLabel = variant === 'login' ? 'Sign in with Google' : 'Continue with Google';
 ---
 
 <div class="w-full">
