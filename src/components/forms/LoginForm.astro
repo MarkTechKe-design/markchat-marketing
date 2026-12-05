@@ -229,7 +229,11 @@ const controlPlaneUrl =
     safeLocalRedirect,
   } from '@/lib/customer-session';
 
-  import { readGoogleOnboarding,clearGoogleOnboarding,saveRegistrationResume } from '@/lib/registration-client';
+  import {
+    readGoogleOnboarding,
+    clearGoogleOnboarding,
+    saveRegistrationResume,
+  } from '@/lib/registration-client';
   const form = document.getElementById('login-form') as HTMLFormElement;
   const submitButton = document.getElementById('login-submit-button') as HTMLButtonElement;
   const buttonText = document.getElementById('login-button-text');
@@ -240,20 +244,33 @@ const controlPlaneUrl =
   const emailInput = document.getElementById('email') as HTMLInputElement;
   const passwordInput = document.getElementById('password') as HTMLInputElement;
   const toggleBtn = document.getElementById('toggle-login-password');
-  const proof=readGoogleOnboarding();
-  const googleLink=proof?.purpose==='link' && new URLSearchParams(window.location.search).get('google_link')==='1'?proof:null;
-  if (!googleLink && new URLSearchParams(window.location.search).get('google_link')==='1') {
-    const notice=document.createElement('p');notice.className='text-sm text-slate-600 dark:text-slate-300';notice.textContent='Google linking has expired. Start Google sign-in again, or sign in with your password.';form.prepend(notice);
+  const proof = readGoogleOnboarding();
+  const googleLink =
+    proof?.purpose === 'link' &&
+    new URLSearchParams(window.location.search).get('google_link') === '1'
+      ? proof
+      : null;
+  if (!googleLink && new URLSearchParams(window.location.search).get('google_link') === '1') {
+    const notice = document.createElement('p');
+    notice.className = 'text-sm text-slate-600 dark:text-slate-300';
+    notice.textContent =
+      'Google linking has expired. Start Google sign-in again, or sign in with your password.';
+    form.prepend(notice);
   }
-  if(googleLink){
-    emailInput.value=googleLink.email;emailInput.readOnly=true;
-    const panel=document.createElement('div');
-    panel.className='rounded-xl border border-border bg-background p-3 text-sm text-text';
-    panel.textContent='An account already exists for this email. Enter your existing MarkChat password to link Google securely. ';
-    const cancel=document.createElement('a');
-    cancel.href='/login';cancel.className='text-primary underline';cancel.textContent='Cancel linking';
-    cancel.addEventListener('click',()=>clearGoogleOnboarding());
-    panel.append(cancel);form.prepend(panel);
+  if (googleLink) {
+    emailInput.value = googleLink.email;
+    emailInput.readOnly = true;
+    const panel = document.createElement('div');
+    panel.className = 'rounded-xl border border-border bg-background p-3 text-sm text-text';
+    panel.textContent =
+      'An account already exists for this email. Enter your existing MarkChat password to link Google securely. ';
+    const cancel = document.createElement('a');
+    cancel.href = '/login';
+    cancel.className = 'text-primary underline';
+    cancel.textContent = 'Cancel linking';
+    cancel.addEventListener('click', () => clearGoogleOnboarding());
+    panel.append(cancel);
+    form.prepend(panel);
   }
 
   // Track touched fields to strictly prevent premature errors on initial load
@@ -269,8 +286,9 @@ const controlPlaneUrl =
         'Google Sign-In is not configured on this environment yet. Please sign in with your business email below.';
     } else if (oauthError === 'access_denied') {
       message = 'Google sign-in was canceled.';
-    } else if(oauthError==='GOOGLE_ACCOUNT_COLLISION') {
-      message='This Google email matches multiple accounts. Sign in with your existing credentials or contact support.';
+    } else if (oauthError === 'GOOGLE_ACCOUNT_COLLISION') {
+      message =
+        'This Google email matches multiple accounts. Sign in with your existing credentials or contact support.';
     }
     showFormError(message);
     initialParams.delete('oauth_error');
@@ -408,16 +426,23 @@ const controlPlaneUrl =
       const timeoutId = setTimeout(() => controller.abort(), 15000);
 
       try {
-        const response = await fetch(`${apiUrl}/api/v1/auth/${googleLink?'google/link':'login'}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-          },
-          credentials:googleLink?'include':'same-origin',
-          body: JSON.stringify(googleLink?{onboardingToken:googleLink.onboardingToken,password}:{ email, password }),
-          signal: controller.signal,
-        });
+        const response = await fetch(
+          `${apiUrl}/api/v1/auth/${googleLink ? 'google/link' : 'login'}`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            credentials: googleLink ? 'include' : 'same-origin',
+            body: JSON.stringify(
+              googleLink
+                ? { onboardingToken: googleLink.onboardingToken, password }
+                : { email, password }
+            ),
+            signal: controller.signal,
+          }
+        );
 
         clearTimeout(timeoutId);
 
@@ -449,8 +474,12 @@ const controlPlaneUrl =
         const data = await response.json();
         const payload = data.data || data;
 
-        if(googleLink)clearGoogleOnboarding();
-        if(payload.registrationResume){saveRegistrationResume(payload.registrationResume);window.location.replace('/register');return;}
+        if (googleLink) clearGoogleOnboarding();
+        if (payload.registrationResume) {
+          saveRegistrationResume(payload.registrationResume);
+          window.location.replace('/register');
+          return;
+        }
         persistCustomerSession(payload.token);
 
         formStatus?.classList.remove('hidden');

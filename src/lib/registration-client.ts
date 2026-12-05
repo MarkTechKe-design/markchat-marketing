@@ -585,29 +585,58 @@ export type GoogleOnboarding = {
 const GOOGLE_KEY = 'markchat_google_onboarding';
 export function parseGoogleOnboarding(value: unknown, now = Date.now()): GoogleOnboarding | null {
   const v = value as Partial<GoogleOnboarding> | null;
-  if (!v || typeof v.onboardingToken !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(v.onboardingToken) ||
-    typeof v.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email) ||
-    typeof v.fullName !== 'string' || v.fullName.length > 255 || typeof v.requiresOtp !== 'boolean' ||
+  if (
+    !v ||
+    typeof v.onboardingToken !== 'string' ||
+    !/^[A-Za-z0-9_-]{43}$/.test(v.onboardingToken) ||
+    typeof v.email !== 'string' ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email) ||
+    typeof v.fullName !== 'string' ||
+    v.fullName.length > 255 ||
+    typeof v.requiresOtp !== 'boolean' ||
     (v.purpose !== 'register' && v.purpose !== 'link') ||
     (v.plan !== 'starter' && v.plan !== 'growth' && v.plan !== 'scale') ||
-    typeof v.createdAt !== 'number' || !Number.isFinite(v.createdAt) || v.createdAt > now || now-v.createdAt >= 15*60*1000) return null;
-  return {onboardingToken:v.onboardingToken,email:v.email,fullName:v.fullName,requiresOtp:v.requiresOtp,
-    purpose:v.purpose,plan:v.plan,redirect:safeLocalRedirect(v.redirect),createdAt:v.createdAt};
+    typeof v.createdAt !== 'number' ||
+    !Number.isFinite(v.createdAt) ||
+    v.createdAt > now ||
+    now - v.createdAt >= 15 * 60 * 1000
+  )
+    return null;
+  return {
+    onboardingToken: v.onboardingToken,
+    email: v.email,
+    fullName: v.fullName,
+    requiresOtp: v.requiresOtp,
+    purpose: v.purpose,
+    plan: v.plan,
+    redirect: safeLocalRedirect(v.redirect),
+    createdAt: v.createdAt,
+  };
 }
-export function saveGoogleOnboarding(value: unknown, storage = registrationStore()): GoogleOnboarding {
-  const v = parseGoogleOnboarding({...value as object,createdAt:Date.now()});
-  if (!v || !storage) throw new RegistrationError('Google onboarding could not be verified. Restart Google sign-in.');
-  storage.setItem(GOOGLE_KEY,JSON.stringify(v));
+export function saveGoogleOnboarding(
+  value: unknown,
+  storage = registrationStore()
+): GoogleOnboarding {
+  const v = parseGoogleOnboarding({ ...(value as object), createdAt: Date.now() });
+  if (!v || !storage)
+    throw new RegistrationError('Google onboarding could not be verified. Restart Google sign-in.');
+  storage.setItem(GOOGLE_KEY, JSON.stringify(v));
   return v;
 }
 export function readGoogleOnboarding(storage = registrationStore()): GoogleOnboarding | null {
   try {
-    const v=parseGoogleOnboarding(JSON.parse(storage?.getItem(GOOGLE_KEY)||'null'));
-    if(v) return v;
+    const v = parseGoogleOnboarding(JSON.parse(storage?.getItem(GOOGLE_KEY) || 'null'));
+    if (v) return v;
     storage?.removeItem(GOOGLE_KEY);
-  } catch { /* Storage is not authorization. */ }
+  } catch {
+    /* Storage is not authorization. */
+  }
   return null;
 }
 export function clearGoogleOnboarding(storage = registrationStore()): void {
-  try { storage?.removeItem(GOOGLE_KEY); } catch { /* Server checks remain authoritative. */ }
+  try {
+    storage?.removeItem(GOOGLE_KEY);
+  } catch {
+    /* Server checks remain authoritative. */
+  }
 }
