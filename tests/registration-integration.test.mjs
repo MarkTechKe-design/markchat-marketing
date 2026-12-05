@@ -30,7 +30,21 @@ describe('Verified registration and automatic customer handoff', () => {
     assert.ok(form.includes('emailVerification.token'));
     assert.ok(form.includes('otpVerificationToken:'));
     assert.ok(form.includes('emailVerification.setEmail(emailInput.value)'));
-    assert.ok(form.includes('GOOGLE_SIGNUP_EMAIL_VERIFICATION_REQUIRED'));
+    // Google onboarding uses server-authorized identity evidence. External
+    // addresses still require the same signed OTP proof as email registration.
+    assert.match(form, /google\s*&&\s*!google\.requiresOtp/);
+    assert.match(form, /classList\.toggle\(\s*'hidden',\s*!google\.requiresOtp\s*\)/);
+    assert.match(form, /googleOnboardingToken:\s*google\.onboardingToken/);
+    assert.match(
+      form,
+      /\.\.\.\(\s*google\.requiresOtp\s*\?\s*\{\s*otpVerificationToken:\s*emailVerification\.token\s*\}\s*:\s*\{\s*\}\s*\)/
+    );
+    assert.match(
+      form,
+      /:\s*\{\s*password,\s*otpVerificationToken:\s*emailVerification\.token\s*\}/
+    );
+    assert.match(form, /import\s+\{\s*oauthRecoveryMessage\s*\}\s+from\s+'@\/lib\/oauth-recovery'/);
+    assert.match(form, /const message\s*=\s*oauthRecoveryMessage\(oauthError\)/);
   });
 
   test('registration retains a durable idempotency key and bounded provisioning checks', () => {
