@@ -242,6 +242,9 @@ const controlPlaneUrl =
   const toggleBtn = document.getElementById('toggle-login-password');
   const proof=readGoogleOnboarding();
   const googleLink=proof?.purpose==='link' && new URLSearchParams(window.location.search).get('google_link')==='1'?proof:null;
+  if (!googleLink && new URLSearchParams(window.location.search).get('google_link')==='1') {
+    const notice=document.createElement('p');notice.className='text-sm text-slate-600 dark:text-slate-300';notice.textContent='Google linking has expired. Start Google sign-in again, or sign in with your password.';form.prepend(notice);
+  }
   if(googleLink){
     emailInput.value=googleLink.email;emailInput.readOnly=true;
     const panel=document.createElement('div');

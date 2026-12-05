@@ -95,18 +95,17 @@ const controlPlaneUrl =
     safeLocalRedirect,
   } from '@/lib/customer-session';
 
-  import { saveGoogleOnboarding, saveRegistrationResume, clearGoogleOnboarding } from '@/lib/registration-client';
+  import { saveGoogleOnboarding, saveRegistrationResume, clearGoogleOnboarding, readRegistrationResume, readPendingRegistrationPayment } from '@/lib/registration-client';
 
   (async function redeemGoogleSession() {
     const loading = document.getElementById('oauth-loading-state');
     const errorPanel = document.getElementById('oauth-error-state');
     const errorMessage = document.getElementById('oauth-error-message');
-    function fail() {
+    function fail(message = 'Google sign-in could not be verified. Please restart the sign-in process.') {
       loading?.classList.add('hidden');
       errorPanel?.classList.remove('hidden');
       if (errorMessage)
-        errorMessage.textContent =
-          'Google sign-in could not be verified. Please restart the sign-in process.';
+        errorMessage.textContent = message;
     }
     const params = new URLSearchParams(window.location.search);
     const ticket = params.get('ticket');
@@ -127,11 +126,19 @@ const controlPlaneUrl =
         method: 'POST',
         credentials: 'include',
         cache: 'no-store',
+        signal: AbortSignal.timeout(15000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ticket }),
       });
       if (!response.ok) throw new Error('OAuth handoff rejected');
       const payload = (await response.json()).data;
+      const previous = readRegistrationResume();
+      const pending = readPendingRegistrationPayment();
+      const savedId = previous?.registrationId || pending?.registrationId;
+      if (savedId && (payload?.onboardingToken || (payload?.registrationResume && payload.registrationResume.registrationId !== savedId))) {
+        fail('Another registration is saved in this tab. Resume that registration, or use a separate private window to sign in. Your payment details have not been discarded.');
+        return;
+      }
       if (typeof payload?.onboardingToken === 'string') {
         const proof=saveGoogleOnboarding(payload);
         const destination=proof.purpose==='link'?'/login?google_link=1':'/register?plan='+encodeURIComponent(proof.plan);

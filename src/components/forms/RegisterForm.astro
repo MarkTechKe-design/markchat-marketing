@@ -770,7 +770,7 @@ const controlPlaneUrl =
   const apiUrl = form?.dataset.apiUrl || 'http://localhost:5000';
   const emailVerification = new EmailVerification(apiUrl);
   const googleProof=readGoogleOnboarding();
-  const google=googleProof?.purpose==='register'?googleProof:null;
+  const google=googleProof?.purpose==='register' && !readRegistrationResume() && !readPendingRegistrationPayment()?googleProof:null;
   const emailVerified=()=>Boolean((google && !google.requiresOtp) || emailVerification.token);
   if(google){
     emailInput.value=google.email;
@@ -1225,6 +1225,10 @@ const controlPlaneUrl =
   }
 
   function validateStep1(): boolean {
+    if (google && !readGoogleOnboarding()) {
+      showFormError('Your Google verification expired. Continue with Google again to resume.');
+      return false;
+    }
     const step1Fields = ['businessName', 'fullName', 'registerEmail'];
     let valid = true;
     for (const f of step1Fields) {
