@@ -698,6 +698,7 @@ const controlPlaneUrl =
 </div>
 
 <script>
+  import { oauthRecoveryMessage } from '@/lib/oauth-recovery';
   import { customerDestination, persistCustomerSession } from '@/lib/customer-session';
   import {
     EmailVerification,
@@ -835,16 +836,7 @@ const controlPlaneUrl =
   const initialParams = new URLSearchParams(window.location.search);
   const oauthError = initialParams.get('oauth_error');
   if (oauthError) {
-    let message = 'Google authentication could not be completed. Please try again.';
-    if (oauthError === 'google_not_configured') {
-      message =
-        'Google Sign-In is not configured on this environment yet. Please register with your details below.';
-    } else if (oauthError === 'access_denied') {
-      message = 'Google sign-up was canceled.';
-    } else if (oauthError.toUpperCase() === 'GOOGLE_SIGNUP_EMAIL_VERIFICATION_REQUIRED') {
-      message =
-        'To create a new workspace, verify your email with the six-digit code below. Existing customers can still sign in with Google.';
-    }
+    const message = oauthRecoveryMessage(oauthError);
     showFormError(message);
     initialParams.delete('oauth_error');
     const cleanSearch = initialParams.toString();
@@ -1253,7 +1245,7 @@ const controlPlaneUrl =
 
   function validateStep1(): boolean {
     if (google && !readGoogleOnboarding()) {
-      showFormError('Your Google verification expired. Continue with Google again to resume.');
+      showFormError(oauthRecoveryMessage('GOOGLE_ONBOARDING_INVALID'));
       return false;
     }
     const step1Fields = ['businessName', 'fullName', 'registerEmail'];
@@ -1528,9 +1520,11 @@ const controlPlaneUrl =
             ? ` Please wait ${error.retryAfterSeconds || 60} seconds before trying again.`
             : '';
         showFormError(
-          (error instanceof Error
-            ? error.message
-            : 'Unable to connect to registration. Please try again.') + retry
+          (error instanceof RegistrationError && google && /^GOOGLE_/.test(error.code)
+            ? oauthRecoveryMessage(error.code)
+            : error instanceof Error
+              ? error.message
+              : 'Unable to connect to registration. Please try again.') + retry
         );
       }
     });

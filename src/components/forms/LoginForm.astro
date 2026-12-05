@@ -223,6 +223,7 @@ const controlPlaneUrl =
 </div>
 
 <script>
+  import { oauthRecoveryMessage, googleRecoveryDestination } from '@/lib/oauth-recovery';
   import {
     customerDestination,
     persistCustomerSession,
@@ -280,16 +281,7 @@ const controlPlaneUrl =
   const initialParams = new URLSearchParams(window.location.search);
   const oauthError = initialParams.get('oauth_error');
   if (oauthError) {
-    let message = 'Google authentication could not be completed. Please try again.';
-    if (oauthError === 'google_not_configured') {
-      message =
-        'Google Sign-In is not configured on this environment yet. Please sign in with your business email below.';
-    } else if (oauthError === 'access_denied') {
-      message = 'Google sign-in was canceled.';
-    } else if (oauthError === 'GOOGLE_ACCOUNT_COLLISION') {
-      message =
-        'This Google email matches multiple accounts. Sign in with your existing credentials or contact support.';
-    }
+    const message = oauthRecoveryMessage(oauthError);
     showFormError(message);
     initialParams.delete('oauth_error');
     const cleanSearch = initialParams.toString();
@@ -454,6 +446,13 @@ const controlPlaneUrl =
           return;
         }
 
+        if (!response.ok && googleLink) {
+          const error = await response.json().catch(() => ({}));
+          if (error.code === 'GOOGLE_ONBOARDING_INVALID') clearGoogleOnboarding();
+          showFormError(oauthRecoveryMessage(error.code));
+          return;
+        }
+
         if (response.status === 401 || response.status === 404) {
           showFormError(
             'Invalid email address or password. Please verify your credentials and try again.'
@@ -485,7 +484,9 @@ const controlPlaneUrl =
         formStatus?.classList.remove('hidden');
         formSuccess?.classList.remove('hidden');
 
-        const destination = customerDestination(payload.ssoUrl, targetRedirect);
+        const destination =
+          (googleLink && googleRecoveryDestination(payload)) ||
+          customerDestination(payload.ssoUrl, targetRedirect);
         setTimeout(() => {
           window.location.href = destination;
         }, 800);
