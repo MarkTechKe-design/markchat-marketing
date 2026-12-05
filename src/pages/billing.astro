@@ -429,6 +429,41 @@ const plans = [
                   secure M-Pesa authorization after you confirm.
                 </p>
               </div>
+              <div class="mt-5 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                <p class="text-sm font-semibold">Personal payment preferences</p>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Save your selection for future visits. This does not authorize a payment.
+                </p>
+                <div class="mt-3 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    id="save-billing-preferences"
+                    disabled
+                    class="rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-50"
+                    >Save selection</button
+                  >
+                  <button
+                    type="button"
+                    id="remove-billing-phone"
+                    disabled
+                    class="rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-50"
+                    >Remove saved number</button
+                  >
+                  <button
+                    type="button"
+                    id="clear-billing-preferences"
+                    disabled
+                    class="rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-50"
+                    >Clear preferences</button
+                  >
+                </div>
+                <p
+                  id="billing-preference-status"
+                  role="status"
+                  class="mt-2 text-xs text-slate-500 dark:text-slate-400"
+                >
+                </p>
+              </div>
             </fieldset>
           </section>
         </div>
@@ -636,6 +671,19 @@ const plans = [
   const checkoutBtn = document.getElementById('billing-checkout-btn') as HTMLButtonElement;
   const backBtn = document.getElementById('billing-back-link') as HTMLButtonElement;
   const phoneInput = document.getElementById('billingPhone') as HTMLInputElement;
+  const preferenceButtons = [
+    'save-billing-preferences',
+    'remove-billing-phone',
+    'clear-billing-preferences',
+  ].map((id) => document.getElementById(id) as HTMLButtonElement);
+  let preferenceVersion = 0;
+  let preferenceIdentity = 0;
+  let savedPreferences: { paymentMethod: 'mpesa' | 'card' | null; mpesaPhone: string | null } = {
+    paymentMethod: null,
+    mpesaPhone: null,
+  };
+  let preferenceReady = false;
+  let preferenceBusy = false;
   const annualInput = document.getElementById('annual-cycle') as HTMLInputElement;
   const reconnectBtn = document.getElementById('billing-reconnect-btn') as HTMLButtonElement;
   const fieldsets = [
@@ -1002,6 +1050,19 @@ const plans = [
     nativeController = null;
     nativePayment = null;
     document.getElementById('billing-stk-payment')?.classList.add('hidden');
+    preferenceIdentity++;
+    preferenceVersion++;
+    preferenceReady = false;
+    preferenceBusy = false;
+    savedPreferences = { paymentMethod: null, mpesaPhone: null };
+    phoneInput.value = '';
+    phoneInput.setCustomValidity('');
+    phoneInput.removeAttribute('aria-invalid');
+    selectInput('paymentMethod', 'mpesa');
+    setText('billing-preference-status', '');
+    preferenceButtons.forEach((button) => {
+      button.disabled = true;
+    });
     token = null;
     catalog = null;
     overview = null;
@@ -1034,6 +1095,44 @@ const plans = [
       overview = current;
       pendingCheckout = await recoverCheckout(current, token);
       const savedIntent = readBillingCheckoutIntent(current.tenant.id);
+      const version = preferenceVersion;
+      const preferenceToken = token;
+      const identity = preferenceIdentity;
+      preferenceReady = false;
+      preferenceButtons.forEach((button) => {
+        button.disabled = true;
+      });
+      if (
+        !savedIntent &&
+        !pendingCheckout &&
+        ['mpesa', 'card'].includes(current.subscription?.paymentMethod || '')
+      )
+        selectInput('paymentMethod', current.subscription!.paymentMethod!);
+      void registrationRequest(apiUrl, '/api/v1/billing/preferences', {
+        headers: { Authorization: `Bearer ${preferenceToken}` },
+      })
+        .then((data) => {
+          if (identity !== preferenceIdentity || token !== preferenceToken || overview !== current)
+            return;
+          savedPreferences = parsePreferences(data);
+          preferenceReady = true;
+          preferenceButtons.forEach((button) => {
+            button.disabled = preferenceBusy;
+          });
+          if (version === preferenceVersion && !savedIntent && !pendingCheckout && !submitting) {
+            if (savedPreferences.paymentMethod)
+              selectInput('paymentMethod', savedPreferences.paymentMethod);
+            if (savedPreferences.mpesaPhone) phoneInput.value = savedPreferences.mpesaPhone;
+            renderSummary();
+          }
+        })
+        .catch(() => {
+          if (identity === preferenceIdentity && token === preferenceToken && overview === current)
+            setText(
+              'billing-preference-status',
+              'Saved preferences unavailable. You can still use checkout.'
+            );
+        });
       setText('workspace-name', current.tenant.name);
       setText(
         'current-plan-name',
@@ -1148,6 +1247,94 @@ const plans = [
       loading = false;
     }
   }
+
+  form.addEventListener('input', () => {
+    preferenceVersion++;
+  });
+  form.addEventListener('change', () => {
+    preferenceVersion++;
+  });
+  function parsePreferences(data: Record<string, unknown>): typeof savedPreferences {
+    const method = data.paymentMethod;
+    const phone = data.mpesaPhone;
+    if (
+      data.success !== true ||
+      (method !== null && method !== 'card' && method !== 'mpesa') ||
+      (phone !== null && (typeof phone !== 'string' || !/^\+254[17]\d{8}$/.test(phone)))
+    )
+      throw new Error('Invalid preference response');
+    return { paymentMethod: method, mpesaPhone: phone };
+  }
+  async function savePreferences(action: number) {
+    if (!token || !overview || !preferenceReady || preferenceBusy) return;
+    const identity = token;
+    const generation = preferenceIdentity;
+    const workspace = overview;
+    const version = ++preferenceVersion;
+    const method = selected('paymentMethod') as 'mpesa' | 'card';
+    const phone = phoneInput.value.trim() ? normalizeKenyanPhone(phoneInput.value) : null;
+    if (action === 0 && method === 'mpesa' && !phone) {
+      setText('billing-preference-status', 'Enter a valid Kenyan M-Pesa number before saving.');
+      return;
+    }
+    const payload =
+      action === 2
+        ? { paymentMethod: null, mpesaPhone: null }
+        : action === 1
+          ? { paymentMethod: savedPreferences.paymentMethod, mpesaPhone: null }
+          : {
+              paymentMethod: method,
+              mpesaPhone: method === 'mpesa' ? phone : savedPreferences.mpesaPhone,
+            };
+    preferenceBusy = true;
+    preferenceButtons.forEach((button) => {
+      button.disabled = true;
+    });
+    try {
+      const response = await registrationRequest(apiUrl, '/api/v1/billing/preferences', {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${identity}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (generation !== preferenceIdentity || token !== identity || overview !== workspace) return;
+      const confirmed = parsePreferences(response);
+      if (
+        confirmed.paymentMethod !== payload.paymentMethod ||
+        confirmed.mpesaPhone !== payload.mpesaPhone
+      )
+        throw new Error('Preference update not confirmed');
+      savedPreferences = confirmed;
+      if (
+        version === preferenceVersion &&
+        action !== 0 &&
+        !pendingCheckout &&
+        !readBillingCheckoutIntent(workspace.tenant.id)
+      ) {
+        phoneInput.value = '';
+        phoneInput.setCustomValidity('');
+        renderSummary();
+      }
+      setText('billing-preference-status', 'Preferences updated. No payment was initiated.');
+    } catch {
+      if (generation === preferenceIdentity && token === identity && overview === workspace) {
+        preferenceReady = false;
+        setText(
+          'billing-preference-status',
+          'Save outcome unknown. Reload billing to recover saved preferences before editing again.'
+        );
+      }
+    } finally {
+      if (generation === preferenceIdentity) {
+        preferenceBusy = false;
+        preferenceButtons.forEach((button) => {
+          button.disabled = !preferenceReady;
+        });
+      }
+    }
+  }
+  preferenceButtons.forEach((button, index) =>
+    button.addEventListener('click', () => void savePreferences(index))
+  );
 
   phoneInput.addEventListener('input', () => {
     const invalid = !!phoneInput.value && !normalizeKenyanPhone(phoneInput.value);

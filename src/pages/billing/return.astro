@@ -305,6 +305,8 @@ const steps = [
     type RegistrationPaymentProgress,
   } from '@/lib/registration-payment';
 
+  import { createVerificationLifetime } from '@/lib/verification-lifetime';
+
   const container = document.getElementById('return-container');
   const apiUrl = container?.dataset.apiUrl || 'http://localhost:5000';
   const stateVerifying = document.getElementById('state-verifying');
@@ -330,6 +332,14 @@ const steps = [
   let nextPayment: RegistrationPaymentPurpose | null = null;
   let nextAction: 'continue' | 'retry' = 'continue';
   let checking = false;
+  let lifetime: ReturnType<typeof createVerificationLifetime> | null = null;
+  let leaving = false;
+  const stopChecking = () => {
+    leaving = true;
+    lifetime?.stop();
+  };
+  window.addEventListener('pagehide', stopChecking);
+  pendingResume.addEventListener('click', stopChecking);
   let verifiedRegistrationToken: string | null = null;
   let launchWorkspace: (() => Promise<string>) | null = null;
   let receivedPaymentNeedsReconciliation = false;
@@ -527,6 +537,8 @@ const steps = [
   // Initial registration has no customer JWT yet. Only server registration progress
   // decides which gates remain; a payment URL/reference never proves identity.
   async function checkRegistration() {
+    const scope = lifetime;
+    const fetcher = scope?.fetcher || fetch;
     if (verifiedRegistrationToken) {
       await finishRegistration(verifiedRegistrationToken);
       return;
@@ -541,12 +553,16 @@ const steps = [
     const deadline = Date.now() + 65000;
     let lastProgress: RegistrationPaymentProgress | null = null;
     let lastRequired: RegistrationPaymentPurpose | null = null;
-    for (let attempt = 0; attempt < 30 && Date.now() < deadline; attempt++) {
+    for (
+      let attempt = 0;
+      attempt < 30 && Date.now() < deadline && !scope?.signal.aborted;
+      attempt++
+    ) {
       try {
         // A returned reference may belong to a settled earlier gate. Recover it
         // with the registration capability before discovering the next gate.
         if (!pending && reference) {
-          await recoverRegistrationPaymentReference(apiUrl, registration, reference);
+          await recoverRegistrationPaymentReference(apiUrl, registration, reference, { fetcher });
           pending = readPendingRegistrationPayment();
         }
         let recordedProgress: RegistrationPaymentProgress | null = null;
@@ -554,13 +570,20 @@ const steps = [
           recordedProgress = await getRegistrationPaymentProgress(
             apiUrl,
             registration,
-            pending.purpose
+            pending.purpose,
+            { fetcher }
           );
           if (recordedProgress.kind === 'stk') {
-            const native = await fetchDarajaPaymentStatus(apiUrl, recordedProgress.payment, {
-              registrationId: registration.registrationId,
-              verificationToken: registration.verificationToken || '',
-            });
+            const native = await fetchDarajaPaymentStatus(
+              apiUrl,
+              recordedProgress.payment,
+              {
+                registrationId: registration.registrationId,
+                verificationToken: registration.verificationToken || '',
+              },
+              fetcher,
+              scope?.signal
+            );
             recordedProgress = registrationDarajaProgress(native);
             if (recordedProgress.kind === 'stk')
               showPaymentProgress(recordedProgress, pending.purpose);
@@ -584,10 +607,13 @@ const steps = [
         }
         const statusData = await registrationRequest(
           apiUrl,
-          `/api/v1/registration/${encodeURIComponent(registration.registrationId)}`
+          `/api/v1/registration/${encodeURIComponent(registration.registrationId)}`,
+          {},
+          fetcher
         );
         if (statusData.status === 'completed') {
-          const handoff = await exchangeRegistrationSession(apiUrl, registration);
+          const handoff = await exchangeRegistrationSession(apiUrl, registration, fetcher);
+          scope?.guard();
           persistCustomerSession(handoff.token);
           verifiedRegistrationToken = handoff.token;
           clearRegistrationResume();
@@ -616,7 +642,7 @@ const steps = [
           const progress =
             recordedProgress && pending?.purpose === required
               ? recordedProgress
-              : await getRegistrationPaymentProgress(apiUrl, registration, required);
+              : await getRegistrationPaymentProgress(apiUrl, registration, required, { fetcher });
           lastProgress = progress;
           lastRequired = required;
           if (progress.kind === 'stk') {
@@ -635,6 +661,7 @@ const steps = [
           }
         }
       } catch (error) {
+        scope?.guard();
         if (registrationSessionExpired(error)) {
           showPending(
             'Your secure setup session expired. Sign in or contact support to continue. Do not pay again.'
@@ -656,7 +683,7 @@ const steps = [
           return;
         }
       }
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      await scope?.wait(2000);
     }
     if (lastProgress && lastRequired) {
       showPaymentProgress(lastProgress, lastRequired);
@@ -668,14 +695,22 @@ const steps = [
   }
 
   async function finishRegistration(token: string) {
+    const scope = lifetime;
+    const fetcher = scope?.fetcher || fetch;
     try {
       const registrationId = registration?.registrationId || completedRegistrationId;
       if (!registrationId || !/^[a-zA-Z0-9_-]{1,100}$/.test(registrationId))
         throw new Error('The completed workspace setup reference could not be verified.');
       const [statusData, overview] = await Promise.all([
-        registrationRequest(apiUrl, '/api/v1/registration/' + encodeURIComponent(registrationId)),
-        fetchBillingSubscription(apiUrl, token),
+        registrationRequest(
+          apiUrl,
+          '/api/v1/registration/' + encodeURIComponent(registrationId),
+          {},
+          fetcher
+        ),
+        fetchBillingSubscription(apiUrl, token, null, fetcher),
       ]);
+      scope?.guard();
       const progress = registrationSettlement(statusData, overview);
       verifiedRegistrationToken = token;
       const paymentNote = document.getElementById('step-payment-note');
@@ -689,13 +724,15 @@ const steps = [
         );
         return;
       }
-      const prepared = await prepareWorkspaceLaunch(apiUrl, token);
+      const prepared = await prepareWorkspaceLaunch(apiUrl, token, fetcher);
+      scope?.guard();
       setSteps(true, true, prepared.url);
-      launchWorkspace = prepared.launch;
+      launchWorkspace = async () => (await prepareWorkspaceLaunch(apiUrl, token)).url;
       retryStatus.classList.add('hidden');
       continuePayment.classList.add('hidden');
       reveal('success');
     } catch (error) {
+      scope?.guard();
       if (error instanceof RegistrationError && error.status === 401) {
         window.location.assign(
           billingLoginDestination(window.location.pathname + window.location.search)
@@ -711,7 +748,7 @@ const steps = [
   }
 
   continuePayment?.addEventListener('click', async () => {
-    if (!registration || !nextPayment || continuePayment.disabled) return;
+    if (!registration || !nextPayment || continuePayment.disabled || checking || leaving) return;
     continuePayment.disabled = true;
     try {
       // Re-read the server's remaining gates before creating another hosted checkout.
@@ -721,7 +758,7 @@ const steps = [
       );
       const required = registrationPaymentRequired(statusData.paymentRequirements);
       if (!required || statusData.status === 'completed') {
-        await checkRegistration();
+        await runStatusCheck();
         return;
       }
       if (statusData.status === 'failed')
@@ -753,6 +790,8 @@ const steps = [
   });
 
   async function checkSubscriptionReceipt() {
+    const scope = lifetime;
+    const fetcher = scope?.fetcher || fetch;
     const token = readCustomerSession();
     if (!token) {
       window.location.assign(
@@ -763,12 +802,17 @@ const steps = [
     let paymentConfirmed = false;
     let nativePayment: DarajaPayment | null = null;
     const deadline = Date.now() + 65000;
-    for (let attempt = 0; attempt < 20 && Date.now() < deadline; attempt++) {
+    for (
+      let attempt = 0;
+      attempt < 20 && Date.now() < deadline && !scope?.signal.aborted;
+      attempt++
+    ) {
       try {
         const body = await registrationRequest(
           apiUrl,
           `/api/v1/billing/status/${encodeURIComponent(reference!)}`,
-          { headers: { Authorization: `Bearer ${token}` } }
+          { headers: { Authorization: `Bearer ${token}` } },
+          fetcher
         );
         const tx = body.transaction as Record<string, unknown> | undefined;
         // The helper rejects receipts for a different reference or payment purpose.
@@ -831,17 +875,19 @@ const steps = [
         }
         if (progress.entitlementsSynced) {
           // A receipt never supplies the launch link. Request it using the authenticated customer session.
-          const prepared = await prepareWorkspaceLaunch(apiUrl, token);
+          const prepared = await prepareWorkspaceLaunch(apiUrl, token, fetcher);
+          scope?.guard();
           progress = subscriptionSettlement(tx, reference!, prepared.url);
           setSteps(progress.paymentVerified, progress.entitlementsSynced, progress.launchUrl);
           if (progress.workspaceReady) {
-            launchWorkspace = prepared.launch;
+            launchWorkspace = async () => (await prepareWorkspaceLaunch(apiUrl, token)).url;
             retryStatus.classList.add('hidden');
             reveal('success');
             return;
           }
         }
       } catch (error) {
+        scope?.guard();
         if (error instanceof RegistrationError && error.status === 401) {
           window.location.assign(
             billingLoginDestination(window.location.pathname + window.location.search)
@@ -863,7 +909,7 @@ const steps = [
           return;
         }
       }
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await scope?.wait(1500);
     }
     if (receivedPaymentNeedsReconciliation) {
       showReconciliation(receiptReconciliationReason);
@@ -879,8 +925,11 @@ const steps = [
   }
 
   async function runStatusCheck() {
-    if (checking) return;
+    if (checking || leaving) return;
     checking = true;
+    pendingResume.textContent = 'Stop checking and return';
+    continuePayment.classList.add('hidden');
+    lifetime = createVerificationLifetime();
     retryStatus.disabled = true;
     try {
       if (pending || registration || verifiedRegistrationToken) await checkRegistration();
@@ -892,9 +941,18 @@ const steps = [
             billingLoginDestination(window.location.pathname + window.location.search)
           );
       } else if (reference) await checkSubscriptionReceipt();
+    } catch {
+      if (!leaving)
+        showPending(
+          'Verification was interrupted or timed out. Keep your payment reference and check again. Do not pay twice.'
+        );
     } finally {
+      lifetime?.stop();
+      lifetime = null;
       checking = false;
       retryStatus.disabled = false;
+      if (pendingResume.textContent === 'Stop checking and return')
+        pendingResume.textContent = 'Return to billing';
     }
   }
   retryStatus.addEventListener('click', () => void runStatusCheck());
@@ -934,7 +992,7 @@ const steps = [
     void runStatusCheck();
   } else if (completedRegistrationId) {
     const token = readCustomerSession();
-    if (token) void finishRegistration(token);
+    if (token) void runStatusCheck();
     else
       window.location.assign(
         billingLoginDestination(window.location.pathname + window.location.search)

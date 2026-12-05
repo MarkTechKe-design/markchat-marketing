@@ -87,7 +87,11 @@ describe('Batch 9: Paystack Billing Portal & Payment Return Integration', () => 
     assert.ok(src.includes('registrationPaymentRequired(statusData.paymentRequirements)'));
     assert.ok(src.includes("statusData.status === 'completed'"));
     assert.ok(src.includes("statusData.status === 'failed'"));
-    assert.ok(src.includes('exchangeRegistrationSession(apiUrl, registration)'));
+    assert.match(
+      src,
+      /\bexchangeRegistrationSession\(\s*apiUrl,\s*registration,\s*fetcher\s*,?\s*\)/,
+      'Session exchange must use the bounded verification fetcher'
+    );
     assert.ok(src.includes('persistCustomerSession(handoff.token)'));
     assert.ok(src.includes('readCustomerSession()'));
     assert.ok(src.includes('continue-registration-payment'));
@@ -113,13 +117,21 @@ describe('Batch 9: Paystack Billing Portal & Payment Return Integration', () => 
 
   test('signup payment return discovers lost references and offers only server-authorized recovery', () => {
     const src = fs.readFileSync(returnPagePath, 'utf8');
-    assert.ok(src.includes('getRegistrationPaymentProgress(apiUrl, registration, required)'));
+    assert.match(
+      src,
+      /\bgetRegistrationPaymentProgress\(\s*apiUrl,\s*registration,\s*required,\s*\{\s*fetcher\s*,?\s*\}\s*,?\s*\)/,
+      'Payment progress must use the bounded verification fetcher'
+    );
     assert.ok(src.includes('prepareRegistrationPayment(apiUrl, registration, required,'));
     assert.ok(src.includes("progress.kind === 'retry'"));
     assert.ok(src.includes("progress.kind === 'connection_retry'"));
     assert.ok(src.includes("allowRetry: nextAction === 'retry'"));
     assert.ok(src.includes('else if (registration)'));
-    assert.ok(src.includes('recoverRegistrationPaymentReference(apiUrl, registration, reference)'));
+    assert.match(
+      src,
+      /\brecoverRegistrationPaymentReference\(\s*apiUrl,\s*registration,\s*reference,\s*\{\s*fetcher\s*,?\s*\}\s*,?\s*\)/,
+      'Reference recovery must use the bounded verification fetcher'
+    );
     assert.ok(!src.includes('startRegistrationCheckout('));
     assert.ok(!src.includes('savePendingRegistrationPayment('));
     assert.ok(!src.includes('required === pending?.purpose'));
