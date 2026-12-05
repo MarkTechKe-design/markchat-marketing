@@ -2,7 +2,7 @@ name: Marketing quality gate
 
 on:
   push:
-    branches: [main]
+    branches: [main, security/sec-01-astro-compatibility]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -13,8 +13,12 @@ permissions:
 jobs:
   validate:
     name: Virex / Astro / Product QA
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     env:
       SITE_URL: https://markchat.co.ke
       PUBLIC_CONTROL_PLANE_URL: https://api.markchat.co.ke
@@ -32,7 +36,11 @@ jobs:
           cache: npm
       - name: SEC-01 audit and lockfile integrity gate
         run: npm run security:audit
-      - run: npm ci
+      - name: Runtime versions
+        run: |
+          node --version
+          npm --version
+      - run: npm ci --strict-peer-deps --engine-strict
       - name: Installed dependency tree
         run: npm ls --all
       - name: Lint, format and Astro diagnostics
@@ -41,3 +49,25 @@ jobs:
         run: npm run build
       - name: Source and production-preview verification
         run: npm test
+      - name: Committed dependency files unchanged
+        run: git diff --exit-code -- package.json package-lock.json
+      - name: Worker bundle dry run (no deployment)
+        if: runner.os == 'Linux'
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          CI: 'true'
+        run: |
+          npm exec --yes --package=wrangler@4.171.0 -- wrangler deploy --dry-run --outdir "$RUNNER_TEMP/markchat-worker-bundle" --metafile "$RUNNER_TEMP/markchat-worker-meta.json"
+          node --input-type=module -e 'import fs from "node:fs"; const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); if (!m.inputs || !Object.keys(m.inputs).length || !Object.keys(m.outputs || {}).length) throw Error("Missing Worker bundle graph"); const bad=Object.keys(m.inputs).filter(p=>/(?:^|\/)node_modules\/(?:postcss-selector-parser|astro|sharp|@tailwindcss\/typography)(?:\/|$)/.test(p.replaceAll(String.fromCharCode(92),"/"))); if(bad.length) throw Error("Build-only dependency reached Worker: "+bad.join(", ")); console.log("Worker graph checked:", Object.keys(m.inputs).length,"inputs");' "$RUNNER_TEMP/markchat-worker-meta.json"
+      - name: Synthetic browser regressions (no real providers)
+        if: runner.os == 'Linux'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/markchat-browser-cache
+          CODEX_PRIMARY_RUNTIME_NODE_MODULES: ${{ runner.temp }}/markchat-browser-tools/node_modules
+          DARAJA_SCREENSHOT_DIR: ${{ runner.temp }}/markchat-browser-evidence/daraja
+        run: |
+          npm install --prefix "$RUNNER_TEMP/markchat-browser-tools" --no-audit --no-fund --save-exact playwright@1.65.0
+          "$RUNNER_TEMP/markchat-browser-tools/node_modules/.bin/playwright" install --with-deps chromium
+          node scripts/test-daraja-browser.mjs
+          node scripts/test-onboarding-browser.mjs
+
