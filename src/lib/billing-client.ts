@@ -99,6 +99,7 @@ export type BillingOverview = {
   entitlements: {
     accessAllowed: boolean;
     coreSyncStatus: 'pending' | 'processing' | 'failed' | 'synced';
+    workspaceProvisioningStatus?: string;
     trialInfo: unknown;
   };
   capabilities: BillingCapabilities & { canChangePlan?: boolean; canCheckout?: boolean };
