@@ -11,8 +11,12 @@ test('native dialog helper opens only connected closed dialogs and restores hidd
     open: false,
     isConnected: true,
     classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
-    showModal() { this.open = true; },
-    close() { this.open = false; },
+    showModal() {
+      this.open = true;
+    },
+    close() {
+      this.open = false;
+    },
   };
   let focused = 0;
   assert.equal(openDialog(dialog, { focus: () => focused++ }), true);
@@ -22,7 +26,9 @@ test('native dialog helper opens only connected closed dialogs and restores hidd
   closeDialog(dialog);
   assert.equal(dialog.open, false);
   assert.equal(classes.has('hidden'), true);
-  dialog.showModal = () => { throw new Error('not available'); };
+  dialog.showModal = () => {
+    throw new Error('not available');
+  };
   assert.equal(openDialog(dialog), false);
   assert.equal(classes.has('hidden'), true);
 });

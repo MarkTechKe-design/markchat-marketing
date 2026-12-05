@@ -236,7 +236,9 @@ import UserMenu from './UserMenu.astro';
 
   document.addEventListener('mobile-nav-toggle', (e: Event) => {
     const customEvent = e as CustomEvent<{ open: boolean }>;
-    document.getElementById('mobile-menu-button')?.setAttribute('aria-expanded', String(customEvent.detail.open));
+    document
+      .getElementById('mobile-menu-button')
+      ?.setAttribute('aria-expanded', String(customEvent.detail.open));
   });
 
   // Initialize on page load

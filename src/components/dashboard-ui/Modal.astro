@@ -320,8 +320,12 @@ const sizeClasses = {
     document.querySelectorAll<HTMLDialogElement>('dialog[data-modal]').forEach((modal) => {
       if (modal.dataset.modalBound === 'true') return;
       modal.dataset.modalBound = 'true';
-      modal.querySelector('[data-modal-close]')?.addEventListener('click', () => closeModal(modal.id));
-      modal.querySelector('[data-modal-backdrop]')?.addEventListener('click', () => closeModal(modal.id));
+      modal
+        .querySelector('[data-modal-close]')
+        ?.addEventListener('click', () => closeModal(modal.id));
+      modal
+        .querySelector('[data-modal-backdrop]')
+        ?.addEventListener('click', () => closeModal(modal.id));
       modal.addEventListener('cancel', (event) => {
         event.preventDefault();
         closeModal(modal.id);

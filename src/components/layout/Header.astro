@@ -654,7 +654,12 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
     <div class="px-4 py-6 space-y-4">
       <div class="flex items-center justify-between gap-3">
         <span class="text-sm font-semibold text-text">Navigation</span>
-        <button type="button" id="mobile-menu-close" class="rounded-lg border border-border px-3 py-2 text-sm font-medium text-text focus-visible:ring-2 focus-visible:ring-primary">Close menu</button>
+        <button
+          type="button"
+          id="mobile-menu-close"
+          class="rounded-lg border border-border px-3 py-2 text-sm font-medium text-text focus-visible:ring-2 focus-visible:ring-primary"
+          >Close menu</button
+        >
       </div>
       <!-- Section: Product -->
       <div class="border-b border-slate-150 dark:border-slate-800 pb-4">
@@ -986,7 +991,7 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
 
         container.setAttribute('data-state', 'closed');
         trigger?.setAttribute('aria-expanded', 'false');
-          panel?.setAttribute('inert', '');
+        panel?.setAttribute('inert', '');
         panel?.classList.add('invisible', 'opacity-0', 'pointer-events-none', 'translate-y-1');
         panel?.classList.remove('visible', 'opacity-100', 'pointer-events-auto', 'translate-y-0');
         chevron?.classList.remove('rotate-180');
@@ -1013,7 +1018,12 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
       // Hover Handling (Mouse / fine pointers only)
       container.addEventListener('mouseenter', () => {
         if (isTouch()) return;
-        if (activeMenuId && activeMenuId !== menuId && document.activeElement?.closest('.mega-menu-panel')) return;
+        if (
+          activeMenuId &&
+          activeMenuId !== menuId &&
+          document.activeElement?.closest('.mega-menu-panel')
+        )
+          return;
 
         if (closeTimeout) {
           clearTimeout(closeTimeout);
@@ -1087,7 +1097,8 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
       });
 
       container.addEventListener('focusout', (event) => {
-        if (!container.contains(event.relatedTarget as Node | null) && activeMenuId === menuId) closeAllMenus();
+        if (!container.contains(event.relatedTarget as Node | null) && activeMenuId === menuId)
+          closeAllMenus();
       });
 
       // Close menu when navigating through any child link
@@ -1127,11 +1138,14 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
 
     function openMobileMenu() {
       updateMenuPosition();
-      if (!(mobileMenu instanceof HTMLDialogElement) || !openDialog(mobileMenu, document.getElementById('mobile-menu-close'))) return;
+      if (
+        !(mobileMenu instanceof HTMLDialogElement) ||
+        !openDialog(mobileMenu, document.getElementById('mobile-menu-close'))
+      )
+        return;
       mobileMenuButton?.setAttribute('aria-expanded', 'true');
       menuIconOpen?.classList.add('hidden');
       menuIconClose?.classList.remove('hidden');
-
     }
 
     function closeMobileMenu() {
@@ -1139,7 +1153,6 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
       mobileMenuButton?.setAttribute('aria-expanded', 'false');
       menuIconOpen?.classList.remove('hidden');
       menuIconClose?.classList.add('hidden');
-
     }
 
     function toggleMobileMenu() {

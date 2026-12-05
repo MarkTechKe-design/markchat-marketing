@@ -38,12 +38,7 @@ function isActive(href: string, children?: DashboardNavItem[]): boolean {
 <div id="mobile-nav-backdrop" class="mobile-nav-backdrop" aria-hidden="true"></div>
 
 <!-- Mobile Navigation Drawer -->
-<dialog
-  id="mobile-nav"
-  class="mobile-nav hidden"
-  aria-label="Mobile navigation"
-  aria-modal="true"
->
+<dialog id="mobile-nav" class="mobile-nav hidden" aria-label="Mobile navigation" aria-modal="true">
   <div class="mobile-nav-inner">
     <!-- Header with Close Button -->
     <div class="mobile-nav-header">
@@ -478,19 +473,31 @@ function isActive(href: string, children?: DashboardNavItem[]): boolean {
     document.addEventListener('open-mobile-nav', openMobileNav, { signal });
     document.addEventListener('close-mobile-nav', closeMobileNav, { signal });
     closeBtn.addEventListener('click', closeMobileNav, { signal });
-    mobileNav.addEventListener('click', (event) => {
-      if (isDialogBackdrop(event, mobileNav)) closeMobileNav();
-    }, { signal });
-    mobileNav.addEventListener('cancel', (event) => {
-      event.preventDefault();
-      closeMobileNav();
-    }, { signal });
+    mobileNav.addEventListener(
+      'click',
+      (event) => {
+        if (isDialogBackdrop(event, mobileNav)) closeMobileNav();
+      },
+      { signal }
+    );
+    mobileNav.addEventListener(
+      'cancel',
+      (event) => {
+        event.preventDefault();
+        closeMobileNav();
+      },
+      { signal }
+    );
     mobileNav.querySelectorAll('[data-mobile-nav-link]').forEach((link) => {
       link.addEventListener('click', closeMobileNav, { signal });
     });
-    desktop.addEventListener('change', (event) => {
-      if (event.matches) closeMobileNav();
-    }, { signal });
+    desktop.addEventListener(
+      'change',
+      (event) => {
+        if (event.matches) closeMobileNav();
+      },
+      { signal }
+    );
     document.addEventListener('astro:before-preparation', closeMobileNav, { signal });
   }
 
