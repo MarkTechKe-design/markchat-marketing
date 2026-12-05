@@ -64,6 +64,7 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
           <!-- Dropdown bridge & container -->
           <div
             id="mega-panel-product"
+            inert
             class="mega-menu-panel invisible opacity-0 translate-y-1 transition-all duration-200 pointer-events-none absolute left-0 top-full pt-1.5 z-50 w-[880px] xl:w-[920px] max-w-[calc(100vw-2rem)]"
             role="region"
             aria-label="Product navigation menu"
@@ -246,6 +247,7 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
           <!-- Dropdown bridge & container -->
           <div
             id="mega-panel-solutions"
+            inert
             class="mega-menu-panel invisible opacity-0 translate-y-1 transition-all duration-200 pointer-events-none absolute left-0 top-full pt-1.5 z-50 w-[880px] xl:w-[920px] max-w-[calc(100vw-2rem)]"
             role="region"
             aria-label="Solutions navigation menu"
@@ -428,6 +430,7 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
           <!-- Dropdown bridge & container -->
           <div
             id="mega-panel-resources"
+            inert
             class="mega-menu-panel invisible opacity-0 translate-y-1 transition-all duration-200 pointer-events-none absolute left-0 top-full pt-1.5 z-50 w-[880px] xl:w-[920px] max-w-[calc(100vw-2rem)]"
             role="region"
             aria-label="Resources navigation menu"
@@ -636,10 +639,9 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
 </header>
 
 <!-- Mobile Navigation Drawer -->
-<div
+<dialog
   id="mobile-menu"
-  class="fixed inset-0 z-40 hidden lg:hidden"
-  role="dialog"
+  class="fixed inset-0 z-40 m-0 hidden h-full max-h-none w-full max-w-none border-0 bg-transparent p-0 text-text lg:hidden"
   aria-modal="true"
   aria-label="Mobile navigation menu"
 >
@@ -650,6 +652,10 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
     aria-label="Mobile navigation"
   >
     <div class="px-4 py-6 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <span class="text-sm font-semibold text-text">Navigation</span>
+        <button type="button" id="mobile-menu-close" class="rounded-lg border border-border px-3 py-2 text-sm font-medium text-text focus-visible:ring-2 focus-visible:ring-primary">Close menu</button>
+      </div>
       <!-- Section: Product -->
       <div class="border-b border-slate-150 dark:border-slate-800 pb-4">
         <div class="font-bold text-sm text-text mb-2.5 flex items-center justify-between">
@@ -847,9 +853,15 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
       </div>
     </div>
   </nav>
-</div>
+</dialog>
 
 <style>
+  :global(body:has(#mobile-menu[open])) {
+    overflow: hidden;
+  }
+  #mobile-menu:not([open]) {
+    display: none;
+  }
   #site-header[data-scrolled='true'] nav {
     box-shadow: 0 14px 28px -20px rgba(15, 23, 42, 0.38);
   }
@@ -885,6 +897,7 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
 </style>
 
 <script>
+  import { openDialog, closeDialog } from '@/lib/native-dialog';
   // ---------------------------------------------------------------------------
   // 1. Desktop Mega-Menu Hover & Click Controller (Resilient State Machine)
   // ---------------------------------------------------------------------------
@@ -938,12 +951,14 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
           if (panel) positionPanel(container, panel);
           container.setAttribute('data-state', 'open');
           trigger?.setAttribute('aria-expanded', 'true');
+          panel?.removeAttribute('inert');
           panel?.classList.remove('invisible', 'opacity-0', 'pointer-events-none', 'translate-y-1');
           panel?.classList.add('visible', 'opacity-100', 'pointer-events-auto', 'translate-y-0');
           chevron?.classList.add('rotate-180');
         } else {
           container.setAttribute('data-state', 'closed');
           trigger?.setAttribute('aria-expanded', 'false');
+          panel?.setAttribute('inert', '');
           panel?.classList.add('invisible', 'opacity-0', 'pointer-events-none', 'translate-y-1');
           panel?.classList.remove('visible', 'opacity-100', 'pointer-events-auto', 'translate-y-0');
           chevron?.classList.remove('rotate-180');
@@ -971,6 +986,7 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
 
         container.setAttribute('data-state', 'closed');
         trigger?.setAttribute('aria-expanded', 'false');
+          panel?.setAttribute('inert', '');
         panel?.classList.add('invisible', 'opacity-0', 'pointer-events-none', 'translate-y-1');
         panel?.classList.remove('visible', 'opacity-100', 'pointer-events-auto', 'translate-y-0');
         chevron?.classList.remove('rotate-180');
@@ -997,6 +1013,7 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
       // Hover Handling (Mouse / fine pointers only)
       container.addEventListener('mouseenter', () => {
         if (isTouch()) return;
+        if (activeMenuId && activeMenuId !== menuId && document.activeElement?.closest('.mega-menu-panel')) return;
 
         if (closeTimeout) {
           clearTimeout(closeTimeout);
@@ -1028,7 +1045,7 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
           openTimeout = null;
         }
 
-        scheduleClose(200);
+        if (!container.contains(document.activeElement)) scheduleClose(200);
       });
 
       // Click Handling (Universal: Mouse, Touch, & Keyboard activation)
@@ -1069,6 +1086,10 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
         }
       });
 
+      container.addEventListener('focusout', (event) => {
+        if (!container.contains(event.relatedTarget as Node | null) && activeMenuId === menuId) closeAllMenus();
+      });
+
       // Close menu when navigating through any child link
       panel?.querySelectorAll('a').forEach((link) => {
         link.addEventListener('click', () => {
@@ -1106,19 +1127,19 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
 
     function openMobileMenu() {
       updateMenuPosition();
-      mobileMenu?.classList.remove('hidden');
+      if (!(mobileMenu instanceof HTMLDialogElement) || !openDialog(mobileMenu, document.getElementById('mobile-menu-close'))) return;
       mobileMenuButton?.setAttribute('aria-expanded', 'true');
       menuIconOpen?.classList.add('hidden');
       menuIconClose?.classList.remove('hidden');
-      document.body.style.overflow = 'hidden';
+
     }
 
     function closeMobileMenu() {
-      mobileMenu?.classList.add('hidden');
+      if (mobileMenu instanceof HTMLDialogElement) closeDialog(mobileMenu);
       mobileMenuButton?.setAttribute('aria-expanded', 'false');
       menuIconOpen?.classList.remove('hidden');
       menuIconClose?.classList.add('hidden');
-      document.body.style.overflow = '';
+
     }
 
     function toggleMobileMenu() {
@@ -1136,10 +1157,19 @@ const primaryCTA = headerCtas.find((cta) => cta.variant === 'primary');
         const panel = container.querySelector<HTMLElement>('.mega-menu-panel');
         if (panel) positionPanel(container, panel);
       });
-      if (mobileMenuButton?.getAttribute('aria-expanded') === 'true') updateMenuPosition();
+      if (mobileMenuButton?.getAttribute('aria-expanded') === 'true') {
+        if (!mobileMenuButton.getClientRects().length) closeMobileMenu();
+        else updateMenuPosition();
+      }
     });
     mobileMenuButton?.addEventListener('click', toggleMobileMenu);
     mobileMenuBackdrop?.addEventListener('click', closeMobileMenu);
+    document.getElementById('mobile-menu-close')?.addEventListener('click', closeMobileMenu);
+    mobileMenu?.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeMobileMenu();
+    });
+    document.addEventListener('astro:before-preparation', closeMobileMenu);
 
     document.addEventListener('keydown', (e: KeyboardEvent) => {
       if (e.key === 'Escape' && mobileMenuButton?.getAttribute('aria-expanded') === 'true') {

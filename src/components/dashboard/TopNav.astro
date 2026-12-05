@@ -232,7 +232,6 @@ import UserMenu from './UserMenu.astro';
         document.dispatchEvent(new CustomEvent(newState ? 'open-mobile-nav' : 'close-mobile-nav'));
       });
     }
-
   }
 
   document.addEventListener('mobile-nav-toggle', (e: Event) => {
@@ -240,17 +239,13 @@ import UserMenu from './UserMenu.astro';
     document.getElementById('mobile-menu-button')?.setAttribute('aria-expanded', String(customEvent.detail.open));
   });
 
-  function initTopNavOnLoad() {
-    initTopNav();
-  }
-
   // Initialize on page load
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initTopNavOnLoad);
+    document.addEventListener('DOMContentLoaded', initTopNav);
   } else {
     initTopNav();
   }
 
   // Re-initialize on Astro page transitions (if using View Transitions)
-  document.addEventListener('astro:page-load', initTopNavOnLoad);
+  document.addEventListener('astro:page-load', initTopNav);
 </script>

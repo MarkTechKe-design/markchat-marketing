@@ -44,3 +44,11 @@ test('CMS dialogs and drawer use native modal semantics and registration does no
   assert.match(registration, /step2Indicator\?\.setAttribute\('aria-current', 'step'\)/);
   assert.doesNotMatch(source('src/layouts/AuthLayout.astro'), /KDPA 2019 Compliant|256-Bit TLS/);
 });
+
+test('public navigation isolates background focus and provides an explicit close control', () => {
+  const header = source('src/components/layout/Header.astro');
+  assert.match(header, /<dialog\s+id="mobile-menu"/);
+  assert.match(header, /id="mobile-menu-close"/);
+  assert.match(header, /panel\?\.setAttribute\('inert', ''\)/);
+  assert.match(header, /panel\?\.removeAttribute\('inert'\)/);
+});
