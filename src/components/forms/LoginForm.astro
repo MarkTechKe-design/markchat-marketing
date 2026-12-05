@@ -484,7 +484,9 @@ const controlPlaneUrl =
         formStatus?.classList.remove('hidden');
         formSuccess?.classList.remove('hidden');
 
-        const destination = (googleLink && googleRecoveryDestination(payload)) || customerDestination(payload.ssoUrl, targetRedirect);
+        const destination =
+          (googleLink && googleRecoveryDestination(payload)) ||
+          customerDestination(payload.ssoUrl, targetRedirect);
         setTimeout(() => {
           window.location.href = destination;
         }, 800);

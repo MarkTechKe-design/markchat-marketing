@@ -176,10 +176,9 @@ const controlPlaneUrl =
         throw new Error('Missing verified session');
       const safeRedirect = safeLocalRedirect(payload.redirect);
       persistCustomerSession(payload.token);
-      const destination = googleRecoveryDestination(payload) || customerDestination(
-        payload.isNewUser ? null : payload.ssoUrl,
-        safeRedirect
-      );
+      const destination =
+        googleRecoveryDestination(payload) ||
+        customerDestination(payload.isNewUser ? null : payload.ssoUrl, safeRedirect);
       window.location.replace(destination);
     } catch {
       fail(oauthRecoveryMessage('GOOGLE_PROVIDER_UNAVAILABLE'));

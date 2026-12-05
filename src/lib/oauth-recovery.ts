@@ -28,6 +28,9 @@ export function oauthRecoveryMessage(code: unknown): string {
 }
 
 /** UI routing only; the Control Plane still authorizes all API requests. */
-export function googleRecoveryDestination(payload: { sessionScope?: unknown; redirect?: unknown }): string | null {
+export function googleRecoveryDestination(payload: {
+  sessionScope?: unknown;
+  redirect?: unknown;
+}): string | null {
   return payload.sessionScope === 'billing' ? '/billing?recovery=subscription' : null;
 }

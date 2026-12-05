@@ -1524,7 +1524,7 @@ const controlPlaneUrl =
             ? oauthRecoveryMessage(error.code)
             : error instanceof Error
               ? error.message
-            : 'Unable to connect to registration. Please try again.') + retry
+              : 'Unable to connect to registration. Please try again.') + retry
         );
       }
     });
