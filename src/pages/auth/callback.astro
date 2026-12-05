@@ -89,6 +89,7 @@ const controlPlaneUrl =
 </AuthLayout>
 
 <script>
+  import { oauthRecoveryMessage, googleRecoveryDestination } from '@/lib/oauth-recovery';
   import {
     customerDestination,
     persistCustomerSession,
@@ -137,7 +138,11 @@ const controlPlaneUrl =
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ticket }),
       });
-      if (!response.ok) throw new Error('OAuth handoff rejected');
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        fail(oauthRecoveryMessage(error.code));
+        return;
+      }
       const payload = (await response.json()).data;
       const previous = readRegistrationResume();
       const pending = readPendingRegistrationPayment();
@@ -171,13 +176,13 @@ const controlPlaneUrl =
         throw new Error('Missing verified session');
       const safeRedirect = safeLocalRedirect(payload.redirect);
       persistCustomerSession(payload.token);
-      const destination = customerDestination(
+      const destination = googleRecoveryDestination(payload) || customerDestination(
         payload.isNewUser ? null : payload.ssoUrl,
         safeRedirect
       );
       window.location.replace(destination);
     } catch {
-      fail();
+      fail(oauthRecoveryMessage('GOOGLE_PROVIDER_UNAVAILABLE'));
     }
   })();
 </script>
