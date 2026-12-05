@@ -30,7 +30,11 @@ jobs:
         with:
           node-version-file: .node-version
           cache: npm
+      - name: SEC-01 audit and lockfile integrity gate
+        run: npm run security:audit
       - run: npm ci
+      - name: Installed dependency tree
+        run: npm ls --all
       - name: Lint, format and Astro diagnostics
         run: npm run check
       - name: Build static marketing site
