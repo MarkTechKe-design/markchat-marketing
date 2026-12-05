@@ -119,6 +119,17 @@ const controlPlaneUrl =
     <div id="step-1-container" class="space-y-4 transition-opacity duration-150">
       <!-- Federated Google Sign-Up -->
       <SocialAuthButtons variant="register" dividerText="Or register with email" />
+      <div
+        id="google-verified-profile"
+        class="hidden rounded-xl border border-border bg-background p-3 text-sm text-text"
+        role="status"
+      >
+        <p id="google-verified-label"></p><a
+          href="/register"
+          id="cancel-google-registration"
+          class="text-primary underline text-xs">Use a different sign-up method</a
+        >
+      </div>
 
       <div class="border-b border-border pb-2.5">
         <h2 class="text-sm font-semibold text-text">Organization details</h2>
@@ -215,7 +226,10 @@ const controlPlaneUrl =
         </p>
       </div>
 
-      <div class="rounded-xl border border-border bg-background p-3.5 space-y-3">
+      <div
+        id="registration-otp-panel"
+        class="rounded-xl border border-border bg-background p-3.5 space-y-3"
+      >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p class="text-xs font-semibold text-text">Verify your email</p>
@@ -343,7 +357,7 @@ const controlPlaneUrl =
       </div>
 
       <!-- Password field with visibility toggle & entropy meter -->
-      <div>
+      <div id="registration-password-panel">
         <label for="registerPassword" class="block text-sm font-medium text-text mb-1.5">
           Password <span class="text-error" aria-hidden="true">*</span>
         </label>
@@ -417,7 +431,7 @@ const controlPlaneUrl =
       </div>
 
       <!-- Password Confirmation field -->
-      <div>
+      <div id="registration-confirm-password-panel">
         <label for="confirmPassword" class="block text-sm font-medium text-text mb-1.5">
           Confirm password <span class="text-error" aria-hidden="true">*</span>
         </label>
@@ -687,6 +701,8 @@ const controlPlaneUrl =
   import { customerDestination, persistCustomerSession } from '@/lib/customer-session';
   import {
     EmailVerification,
+    readGoogleOnboarding,
+    clearGoogleOnboarding,
     RegistrationError,
     clearPendingRegistrationPayment,
     clearRegistrationResume,
@@ -766,6 +782,38 @@ const controlPlaneUrl =
   ) as HTMLButtonElement;
   const apiUrl = form?.dataset.apiUrl || 'http://localhost:5000';
   const emailVerification = new EmailVerification(apiUrl);
+  const googleProof = readGoogleOnboarding();
+  const google =
+    googleProof?.purpose === 'register' &&
+    !readRegistrationResume() &&
+    !readPendingRegistrationPayment()
+      ? googleProof
+      : null;
+  const emailVerified = () => Boolean((google && !google.requiresOtp) || emailVerification.token);
+  if (google) {
+    emailInput.value = google.email;
+    emailInput.readOnly = true;
+    const name = document.getElementById('fullName') as HTMLInputElement;
+    name.value = google.fullName;
+    name.readOnly = Boolean(google.fullName);
+    passwordInput.required = false;
+    confirmPasswordInput.required = false;
+    document.getElementById('registration-password-panel')?.classList.add('hidden');
+    document.getElementById('registration-confirm-password-panel')?.classList.add('hidden');
+    document
+      .getElementById('registration-otp-panel')
+      ?.classList.toggle('hidden', !google.requiresOtp);
+    document.getElementById('google-verified-profile')?.classList.remove('hidden');
+    const label = document.getElementById('google-verified-label');
+    if (label)
+      label.textContent = google.requiresOtp
+        ? 'Google identity confirmed. Verify this external email to continue.'
+        : 'Google identity and email verified. Complete your business details and confirm the terms.';
+    document.getElementById('cancel-google-registration')?.addEventListener('click', () => {
+      clearGoogleOnboarding();
+      sessionStorage.removeItem('markchat_reg_idempotency_key');
+    });
+  }
   let registrationOptions: RegistrationOptions | null = null;
   let currentRegistration: RegistrationResume | null = readRegistrationResume();
   let submitting = false;
@@ -831,6 +879,7 @@ const controlPlaneUrl =
 
   function selectPlan(planId: string) {
     if (submitting) return;
+    if (google) planId = google.plan;
     if (planInput) planInput.value = planId;
     planCards.forEach((c) => {
       const isSelected = c.getAttribute('data-plan') === planId;
@@ -859,10 +908,15 @@ const controlPlaneUrl =
   // Synchronize plan from URL query param if present
   const urlParams = new URLSearchParams(window.location.search);
   const planParam = urlParams.get('plan')?.toLowerCase();
-  if (planParam && plansMap[planParam]) {
+  if (google) selectPlan(google.plan);
+  else if (planParam && plansMap[planParam]) {
     selectPlan(planParam);
   }
-  if (urlParams.get('interval') === 'annual') {
+  if (
+    urlParams.get('interval') === 'annual' ||
+    (google &&
+      new URL(google.redirect, window.location.origin).searchParams.get('interval') === 'annual')
+  ) {
     (document.getElementById('billingInterval') as HTMLInputElement).value = 'annual';
   }
 
@@ -875,7 +929,7 @@ const controlPlaneUrl =
   }
 
   function updateOtpUi() {
-    const verified = !!emailVerification.token;
+    const verified = emailVerified();
     const cooldown = emailVerification.resendSeconds;
     sendOtpButton.disabled =
       submitting || !registrationOptions || emailVerification.busy || cooldown > 0 || verified;
@@ -1198,6 +1252,10 @@ const controlPlaneUrl =
   }
 
   function validateStep1(): boolean {
+    if (google && !readGoogleOnboarding()) {
+      showFormError('Your Google verification expired. Continue with Google again to resume.');
+      return false;
+    }
     const step1Fields = ['businessName', 'fullName', 'registerEmail'];
     let valid = true;
     for (const f of step1Fields) {
@@ -1205,7 +1263,7 @@ const controlPlaneUrl =
       if (!validateField(f, true)) valid = false;
     }
     emailVerification.setEmail(emailInput.value);
-    if (!emailVerification.token) {
+    if (!emailVerified()) {
       showOtpError('Verify your email with the six-digit code before continuing.');
       valid = false;
     }
@@ -1217,8 +1275,8 @@ const controlPlaneUrl =
     touchedFields.add('registerPassword');
     touchedFields.add('confirmPassword');
     touchedFields.add('agreeTerms');
-    if (!validateField('registerPassword', true)) valid = false;
-    if (!validateField('confirmPassword', true)) valid = false;
+    if (!google && !validateField('registerPassword', true)) valid = false;
+    if (!google && !validateField('confirmPassword', true)) valid = false;
     if (!validateField('agreeTerms', true)) valid = false;
     return valid;
   }
@@ -1401,9 +1459,14 @@ const controlPlaneUrl =
         fullName: (document.getElementById('fullName') as HTMLInputElement).value.trim(),
         email,
         phone: (document.getElementById('registerPhone') as HTMLInputElement).value.trim(),
-        password,
         planId,
-        otpVerificationToken: emailVerification.token,
+        ...(google
+          ? {
+              googleOnboardingToken: google.onboardingToken,
+              termsAccepted: 'true',
+              ...(google.requiresOtp ? { otpVerificationToken: emailVerification.token } : {}),
+            }
+          : { password, otpVerificationToken: emailVerification.token }),
       };
       setSubmitting(true);
       try {
@@ -1415,6 +1478,7 @@ const controlPlaneUrl =
         if (loadingStatus) loadingStatus.textContent = 'Creating your verified workspace...';
         const data = await registrationRequest(apiUrl, '/api/v1/registration', {
           method: 'POST',
+          credentials: google ? 'include' : 'same-origin',
           headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
           body: JSON.stringify(payload),
         });
@@ -1440,7 +1504,8 @@ const controlPlaneUrl =
           saveRegistrationResume(currentRegistration);
           resumeButton?.classList.remove('hidden');
         }
-        await continueRegistration(currentRegistration, { email, password });
+        if (google) clearGoogleOnboarding();
+        await continueRegistration(currentRegistration, google ? undefined : { email, password });
       } catch (error) {
         if (
           error instanceof RegistrationError &&
@@ -1449,6 +1514,14 @@ const controlPlaneUrl =
           emailVerification.invalidateProof();
           setSubmitting(false);
           goToStep(1);
+        }
+        if (
+          error instanceof RegistrationError &&
+          /^GOOGLE_(?:ONBOARDING_INVALID|ONBOARDING_USED|ACCOUNT_COLLISION)$/.test(error.code)
+        ) {
+          clearGoogleOnboarding();
+          const link = document.getElementById('google-auth-button') as HTMLAnchorElement | null;
+          if (link) link.focus();
         }
         const retry =
           error instanceof RegistrationError && error.status === 429
