@@ -38,11 +38,10 @@ function isActive(href: string, children?: DashboardNavItem[]): boolean {
 <div id="mobile-nav-backdrop" class="mobile-nav-backdrop" aria-hidden="true"></div>
 
 <!-- Mobile Navigation Drawer -->
-<aside
+<dialog
   id="mobile-nav"
-  class="mobile-nav"
+  class="mobile-nav hidden"
   aria-label="Mobile navigation"
-  role="dialog"
   aria-modal="true"
 >
   <div class="mobile-nav-inner">
@@ -126,7 +125,7 @@ function isActive(href: string, children?: DashboardNavItem[]): boolean {
       }
     </nav>
   </div>
-</aside>
+</dialog>
 
 <style>
   /* Backdrop Overlay */
@@ -151,23 +150,34 @@ function isActive(href: string, children?: DashboardNavItem[]): boolean {
     top: 0;
     left: 0;
     height: 100vh;
+    height: 100dvh;
+    margin: 0;
+    max-height: none;
+    padding: 0;
+    color: var(--color-text);
     width: 280px;
     max-width: 85vw;
     background: var(--color-surface, #fff);
+    border: 0;
     border-right: 1px solid var(--color-border, #e5e7eb);
     z-index: 50;
     transform: translateX(-100%);
     transition: transform 300ms ease;
-    display: block; /* Always rendered, controlled by transform */
+    display: none;
   }
 
-  .mobile-nav.mobile-nav-open {
+  .mobile-nav[open] {
+    display: block;
     transform: translateX(0);
+  }
+
+  .mobile-nav::backdrop {
+    background: rgba(0, 0, 0, 0.5);
   }
 
   /* Hide on desktop */
   @media (min-width: 768px) {
-    .mobile-nav,
+    .mobile-nav[open],
     .mobile-nav-backdrop {
       display: none;
     }
@@ -344,11 +354,13 @@ function isActive(href: string, children?: DashboardNavItem[]): boolean {
     padding: 0;
     margin: 0;
     max-height: 0;
+    visibility: hidden;
     overflow: hidden;
     transition: max-height 200ms ease;
   }
 
   .nav-children-open {
+    visibility: visible;
     max-height: 500px;
   }
 
@@ -437,93 +449,51 @@ function isActive(href: string, children?: DashboardNavItem[]): boolean {
 </style>
 
 <script>
-  /**
-   * Mobile Navigation Client-Side Functionality
-   *
-   * Manages:
-   * - Open/close drawer
-   * - Backdrop click to close
-   * - Auto-close on navigation
-   * - Custom events for state changes
-   * - Body scroll lock when open
-   */
+  import { openDialog, closeDialog, isDialogBackdrop } from '@/lib/native-dialog';
+
+  let controller: AbortController | undefined;
 
   function initMobileNav() {
     const mobileNav = document.getElementById('mobile-nav');
-    const backdrop = document.getElementById('mobile-nav-backdrop');
     const closeBtn = document.getElementById('mobile-nav-close');
+    if (!(mobileNav instanceof HTMLDialogElement) || !closeBtn) return;
+    if (mobileNav.dataset.navBound === 'true') return;
+    controller?.abort();
+    controller = new AbortController();
+    const { signal } = controller;
+    mobileNav.dataset.navBound = 'true';
+    const desktop = window.matchMedia('(min-width: 768px)');
+    const notify = (open: boolean) =>
+      document.dispatchEvent(new CustomEvent('mobile-nav-toggle', { detail: { open } }));
 
-    if (!mobileNav || !backdrop || !closeBtn) return;
-
-    // Open mobile nav
     function openMobileNav() {
-      if (!mobileNav || !backdrop || !closeBtn) return;
-
-      mobileNav.classList.add('mobile-nav-open');
-      backdrop.classList.add('mobile-nav-open');
-      document.body.style.overflow = 'hidden';
-
-      // Dispatch custom event
-      const event = new CustomEvent('mobile-nav-toggle', {
-        detail: { open: true },
-      });
-      document.dispatchEvent(event);
-
-      // Focus close button for accessibility
-      closeBtn.focus();
+      if (!desktop.matches && openDialog(mobileNav as HTMLDialogElement, closeBtn)) notify(true);
     }
 
-    // Close mobile nav
     function closeMobileNav() {
-      if (!mobileNav || !backdrop) return;
-
-      mobileNav.classList.remove('mobile-nav-open');
-      backdrop.classList.remove('mobile-nav-open');
-      document.body.style.overflow = '';
-
-      // Dispatch custom event
-      const event = new CustomEvent('mobile-nav-toggle', {
-        detail: { open: false },
-      });
-      document.dispatchEvent(event);
+      closeDialog(mobileNav as HTMLDialogElement);
+      notify(false);
     }
 
-    // Listen for open events from hamburger button (in TopNav)
-    document.addEventListener('open-mobile-nav', openMobileNav);
-
-    // Close button click
-    closeBtn.addEventListener('click', closeMobileNav);
-
-    // Backdrop click to close
-    backdrop.addEventListener('click', closeMobileNav);
-
-    // Auto-close on navigation link click
-    const navLinks = mobileNav.querySelectorAll('[data-mobile-nav-link]');
-    navLinks.forEach((link) => {
-      link.addEventListener('click', () => {
-        // Small delay to allow navigation to start
-        setTimeout(closeMobileNav, 100);
-      });
+    document.addEventListener('open-mobile-nav', openMobileNav, { signal });
+    document.addEventListener('close-mobile-nav', closeMobileNav, { signal });
+    closeBtn.addEventListener('click', closeMobileNav, { signal });
+    mobileNav.addEventListener('click', (event) => {
+      if (isDialogBackdrop(event, mobileNav)) closeMobileNav();
+    }, { signal });
+    mobileNav.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeMobileNav();
+    }, { signal });
+    mobileNav.querySelectorAll('[data-mobile-nav-link]').forEach((link) => {
+      link.addEventListener('click', closeMobileNav, { signal });
     });
-
-    // Close on ESC key
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && mobileNav.classList.contains('mobile-nav-open')) {
-        closeMobileNav();
-      }
-    });
-
-    // Handle route changes (for Astro View Transitions)
-    document.addEventListener('astro:before-preparation', closeMobileNav);
+    desktop.addEventListener('change', (event) => {
+      if (event.matches) closeMobileNav();
+    }, { signal });
+    document.addEventListener('astro:before-preparation', closeMobileNav, { signal });
   }
 
-  // Initialize on page load
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initMobileNav);
-  } else {
-    initMobileNav();
-  }
-
-  // Re-initialize on Astro page transitions
+  initMobileNav();
   document.addEventListener('astro:page-load', initMobileNav);
 </script>

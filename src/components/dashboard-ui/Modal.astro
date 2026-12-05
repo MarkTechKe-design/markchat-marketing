@@ -55,10 +55,9 @@ const sizeClasses = {
 };
 ---
 
-<div
+<dialog
   id={id}
   class="modal-overlay hidden"
-  role="dialog"
   aria-modal="true"
   aria-labelledby={`${id}-title`}
   data-modal
@@ -93,13 +92,21 @@ const sizeClasses = {
       }
     </div>
   </div>
-</div>
+</dialog>
 
 <style>
   /* Modal Overlay */
   .modal-overlay {
     position: fixed;
     inset: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    background: transparent;
+    color: inherit;
     z-index: 9999;
     display: flex;
     align-items: center;
@@ -112,7 +119,11 @@ const sizeClasses = {
     visibility: hidden;
   }
 
-  .modal-overlay:not(.hidden) {
+  .modal-overlay:not([open]) {
+    display: none;
+  }
+
+  .modal-overlay[open] {
     opacity: 1;
     visibility: visible;
   }
@@ -130,6 +141,7 @@ const sizeClasses = {
     position: relative;
     width: 100%;
     max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -140,6 +152,7 @@ const sizeClasses = {
     position: relative;
     width: 100%;
     max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
@@ -227,6 +240,7 @@ const sizeClasses = {
     display: flex;
     align-items: center;
     justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 0.75rem;
     padding: 1rem 1.5rem;
     border-top: 1px solid var(--color-border);
@@ -243,10 +257,12 @@ const sizeClasses = {
 
     .modal-container {
       max-height: 100vh;
+      max-height: 100dvh;
     }
 
     .modal-content {
       max-height: 100vh;
+      max-height: 100dvh;
       border-radius: 0;
     }
 
@@ -280,169 +296,42 @@ const sizeClasses = {
   }
 
   /* Prevent body scroll when modal is open */
-  :global(body.modal-open) {
+  :global(body:has(dialog[data-modal][open])) {
     overflow: hidden;
   }
 </style>
 
 <script>
-  /**
-   * Modal Client-Side Functionality
-   *
-   * Manages:
-   * - Opening and closing modals
-   * - Keyboard support (ESC to close)
-   * - Focus trap when modal is open
-   * - Click backdrop to close
-   * - Body scroll lock
-   */
+  import { openDialog, closeDialog } from '@/lib/native-dialog';
 
-  interface ModalState {
-    isOpen: boolean;
-    previousFocus: HTMLElement | null;
-    focusableElements: HTMLElement[];
-    firstFocusable: HTMLElement | null;
-    lastFocusable: HTMLElement | null;
-  }
-
-  const modalStates = new Map<string, ModalState>();
-
-  /**
-   * Get all focusable elements within a container
-   */
-  function getFocusableElements(container: HTMLElement): HTMLElement[] {
-    const selector =
-      'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
-    return Array.from(container.querySelectorAll(selector));
-  }
-
-  /**
-   * Open a modal by ID
-   */
   function openModal(modalId: string) {
     const modal = document.getElementById(modalId);
-    if (!modal || !modal.hasAttribute('data-modal')) return;
-
-    const modalContent = modal.querySelector('[data-modal-content]') as HTMLElement;
-    if (!modalContent) return;
-
-    // Store current focus
-    const previousFocus = document.activeElement as HTMLElement;
-
-    // Get focusable elements
-    const focusableElements = getFocusableElements(modalContent);
-    const firstFocusable = focusableElements[0] || null;
-    const lastFocusable = focusableElements[focusableElements.length - 1] || null;
-
-    // Store modal state
-    modalStates.set(modalId, {
-      isOpen: true,
-      previousFocus,
-      focusableElements,
-      firstFocusable,
-      lastFocusable,
-    });
-
-    // Show modal
-    modal.classList.remove('hidden');
-    document.body.classList.add('modal-open');
-
-    // Focus first focusable element
-    setTimeout(() => {
-      if (firstFocusable) {
-        firstFocusable.focus();
-      }
-    }, 50);
+    if (!(modal instanceof HTMLDialogElement) || !modal.hasAttribute('data-modal')) return;
+    openDialog(modal, modal.querySelector<HTMLElement>('[data-modal-close]'));
   }
 
-  /**
-   * Close a modal by ID
-   */
   function closeModal(modalId: string) {
     const modal = document.getElementById(modalId);
-    if (!modal || !modal.hasAttribute('data-modal')) return;
-
-    const state = modalStates.get(modalId);
-
-    // Hide modal
-    modal.classList.add('hidden');
-    document.body.classList.remove('modal-open');
-
-    // Restore focus
-    if (state?.previousFocus) {
-      state.previousFocus.focus();
-    }
-
-    // Clear state
-    modalStates.delete(modalId);
+    if (!(modal instanceof HTMLDialogElement) || !modal.hasAttribute('data-modal')) return;
+    closeDialog(modal);
   }
 
-  /**
-   * Handle focus trap within modal
-   */
-  function handleFocusTrap(event: KeyboardEvent, modalId: string) {
-    if (event.key !== 'Tab') return;
-
-    const state = modalStates.get(modalId);
-    if (!state || !state.firstFocusable || !state.lastFocusable) return;
-
-    // Shift + Tab
-    if (event.shiftKey) {
-      if (document.activeElement === state.firstFocusable) {
-        event.preventDefault();
-        state.lastFocusable.focus();
-      }
-    }
-    // Tab
-    else {
-      if (document.activeElement === state.lastFocusable) {
-        event.preventDefault();
-        state.firstFocusable.focus();
-      }
-    }
-  }
-
-  /**
-   * Initialize all modals on the page
-   */
   function initModals() {
-    const modals = document.querySelectorAll('[data-modal]');
-
-    modals.forEach((modal) => {
-      const modalId = modal.id;
-      if (!modalId) return;
-
-      // Close button
-      const closeButton = modal.querySelector('[data-modal-close]');
-      if (closeButton) {
-        closeButton.addEventListener('click', () => closeModal(modalId));
-      }
-
-      // Backdrop click
-      const backdrop = modal.querySelector('[data-modal-backdrop]');
-      if (backdrop) {
-        backdrop.addEventListener('click', () => closeModal(modalId));
-      }
-
-      // Keyboard events
-      modal.addEventListener('keydown', (event: Event) => {
-        const keyEvent = event as KeyboardEvent;
-        const state = modalStates.get(modalId);
-        if (!state?.isOpen) return;
-
-        // ESC to close
-        if (keyEvent.key === 'Escape') {
-          keyEvent.preventDefault();
-          closeModal(modalId);
-        }
-
-        // Focus trap
-        handleFocusTrap(keyEvent, modalId);
+    document.querySelectorAll<HTMLDialogElement>('dialog[data-modal]').forEach((modal) => {
+      if (modal.dataset.modalBound === 'true') return;
+      modal.dataset.modalBound = 'true';
+      modal.querySelector('[data-modal-close]')?.addEventListener('click', () => closeModal(modal.id));
+      modal.querySelector('[data-modal-backdrop]')?.addEventListener('click', () => closeModal(modal.id));
+      modal.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        closeModal(modal.id);
+      });
+      modal.addEventListener('close', () => {
+        if (!modal.open) modal.classList.add('hidden');
       });
     });
   }
 
-  // Expose global functions for opening/closing modals
   declare global {
     interface Window {
       openModal: (modalId: string) => void;
@@ -452,14 +341,6 @@ const sizeClasses = {
 
   window.openModal = openModal;
   window.closeModal = closeModal;
-
-  // Initialize on page load
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initModals);
-  } else {
-    initModals();
-  }
-
-  // Re-initialize on Astro page transitions (if using View Transitions)
+  initModals();
   document.addEventListener('astro:page-load', initModals);
 </script>
