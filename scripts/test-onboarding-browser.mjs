@@ -1,3 +1,4 @@
+import { resolveAstroCli } from './resolve-astro-cli.mjs';
 /** Isolated browser smoke tests. All Control Plane and hosted checkout requests are fixtures. */
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -247,7 +248,7 @@ try {
     await new Promise((resolve) => probe.close(resolve));
     preview = spawn(
       process.execPath,
-      ['node_modules/astro/astro.js', 'preview', '--host', '127.0.0.1', '--port', '4322'],
+      [resolveAstroCli(), 'preview', '--host', '127.0.0.1', '--port', '4322'],
       { stdio: ['ignore', 'pipe', 'pipe'] }
     );
     let previewOutput = '';

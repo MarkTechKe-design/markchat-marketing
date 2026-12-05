@@ -5,11 +5,32 @@ import { assessAudit, hydrateLock, missingIntegrity } from '../scripts/sec01-sec
 const report = (severity) => ({
   auditReportVersion: 2,
   vulnerabilities: severity ? { example: { severity } } : {},
-  metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 0, ...(severity ? { [severity]: 1 } : {}), total: Number(Boolean(severity)) } },
+  metadata: {
+    vulnerabilities: {
+      info: 0,
+      low: 0,
+      moderate: 0,
+      high: 0,
+      critical: 0,
+      ...(severity ? { [severity]: 1 } : {}),
+      total: Number(Boolean(severity)),
+    },
+  },
 });
-const lock = () => ({ lockfileVersion: 3, packages: { '': {}, 'node_modules/example': { version: '1.2.3' }, 'node_modules/example/node_modules/bundled': { version: '1.0.0', inBundle: true } } });
+const lock = () => ({
+  lockfileVersion: 3,
+  packages: {
+    '': {},
+    'node_modules/example': { version: '1.2.3' },
+    'node_modules/example/node_modules/bundled': { version: '1.0.0', inBundle: true },
+  },
+});
 const integrity = 'sha512-' + Buffer.alloc(64).toString('base64');
-const lookup = async (name, version) => ({ name, version, dist: { tarball: 'https://registry.npmjs.org/example/-/example-1.2.3.tgz', integrity } });
+const lookup = async (name, version) => ({
+  name,
+  version,
+  dist: { tarball: 'https://registry.npmjs.org/example/-/example-1.2.3.tgz', integrity },
+});
 
 test('complete audit counts block high and critical without suppressing low findings', () => {
   assert.equal(assessAudit(report(), 0).blocked, false);
@@ -33,14 +54,29 @@ test('hydrate preserves exact versions and does not rewrite bundled dependencies
   assert.deepEqual(missingIntegrity(initial), ['node_modules/example']);
   assert.deepEqual(missingIntegrity(hydrated), []);
   assert.equal(hydrated.packages['node_modules/example'].version, '1.2.3');
-  assert.deepEqual(hydrated.packages['node_modules/example/node_modules/bundled'], initial.packages['node_modules/example/node_modules/bundled']);
+  assert.deepEqual(
+    hydrated.packages['node_modules/example/node_modules/bundled'],
+    initial.packages['node_modules/example/node_modules/bundled']
+  );
   assert.equal(initial.packages['node_modules/example'].integrity, undefined);
 });
 
 test('foreign registry, changed version or inconsistent integrity cannot be written', async () => {
-  await assert.rejects(hydrateLock(lock(), async (name, version) => ({ ...(await lookup(name, version)), version: '9.9.9' })));
-  await assert.rejects(hydrateLock(lock(), async (name, version) => ({ name, version, dist: { integrity, tarball: 'https://evil.example/example.tgz' } })));
+  await assert.rejects(
+    hydrateLock(lock(), async (name, version) => ({
+      ...(await lookup(name, version)),
+      version: '9.9.9',
+    }))
+  );
+  await assert.rejects(
+    hydrateLock(lock(), async (name, version) => ({
+      name,
+      version,
+      dist: { integrity, tarball: 'https://evil.example/example.tgz' },
+    }))
+  );
   const changed = lock();
-  changed.packages['node_modules/example'].integrity = 'sha512-' + Buffer.alloc(64, 1).toString('base64');
+  changed.packages['node_modules/example'].integrity =
+    'sha512-' + Buffer.alloc(64, 1).toString('base64');
   await assert.rejects(hydrateLock(changed, lookup));
 });
