@@ -264,6 +264,7 @@ const steps = [
 </BaseLayout>
 
 <script>
+  import { workspaceReadinessMessage } from '@/lib/workspace-readiness';
   import {
     persistCustomerSession,
     readCustomerSession,
@@ -720,7 +721,8 @@ const steps = [
       setSteps(progress.paymentVerified, progress.entitlementsSynced);
       if (!progress.entitlementsSynced) {
         showPending(
-          'Your setup is saved and payment requirements are complete. Workspace synchronization is still processing; do not pay again.'
+          workspaceReadinessMessage(overview.entitlements.workspaceProvisioningStatus) ||
+            'Your setup is saved and payment requirements are complete. Workspace synchronization is still processing; do not pay again.'
         );
         return;
       }
@@ -872,6 +874,14 @@ const steps = [
         if (receivedPaymentNeedsReconciliation) {
           showReconciliation(progress.reconciliationReason);
           return;
+        }
+        const workspace = tx?.entitlements as Record<string, unknown> | undefined;
+        if (paymentConfirmed && !progress.entitlementsSynced) {
+          const readiness = workspaceReadinessMessage(workspace?.workspaceProvisioningStatus);
+          if (readiness) {
+            showPending(readiness);
+            if (workspace?.workspaceProvisioningStatus !== 'sync_pending') return;
+          }
         }
         if (progress.entitlementsSynced) {
           // A receipt never supplies the launch link. Request it using the authenticated customer session.

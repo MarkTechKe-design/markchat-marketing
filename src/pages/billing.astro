@@ -626,6 +626,7 @@ const plans = [
 </BaseLayout>
 
 <script>
+  import { workspaceReadinessMessage } from '@/lib/workspace-readiness';
   import { prepareBillingSession, beginCoreBillingHandoff } from '@/lib/billing-handoff';
   import {
     beginBillingCheckoutIntent,
@@ -1145,13 +1146,16 @@ const plans = [
       const end = current.subscription?.currentPeriodEnd;
       const date = end ? new Date(end) : null;
       const validDate = date && Number.isFinite(date.getTime());
+      const readiness =
+        workspaceReadinessMessage(current.entitlements.workspaceProvisioningStatus) ||
+        (current.entitlements.accessAllowed
+          ? 'Your billing access is authorized. Workspace launch is verified separately.'
+          : 'Workspace access awaits billing or activation.');
       setText(
         'current-plan-expiry-text',
         validDate
-          ? `Current period ends ${date.toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })}. ${current.entitlements.accessAllowed ? 'Workspace access is available.' : 'Workspace access awaits billing or activation.'}`
-          : current.entitlements.accessAllowed
-            ? 'Your workspace access is available.'
-            : 'Workspace access awaits billing or activation.'
+          ? `Current period ends ${date.toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })}. ${readiness}`
+          : readiness
       );
       for (const badge of document.querySelectorAll<HTMLElement>('[data-current-plan]'))
         badge.classList.toggle(
