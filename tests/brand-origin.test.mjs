@@ -1,3 +1,4 @@
+import { resolveAstroCli } from '../scripts/resolve-astro-cli.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -49,7 +50,7 @@ test('Astro build mode selects the configured site origin and honors deployment 
   const directory = mkdtempSync(path.join(tmpdir(), 'markchat-site-origin-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const dependencies = fileURLToPath(new URL('../node_modules', import.meta.url));
-  const astroCli = path.join(dependencies, 'astro/astro.js');
+  const astroCli = resolveAstroCli();
   const configUrl = new URL('../astro.config.mjs', import.meta.url).href;
   const env = { ...process.env };
   delete env.SITE_URL;

@@ -1,3 +1,4 @@
+import { resolveAstroCli } from './resolve-astro-cli.mjs';
 /**
  * Cross-platform full Marketing test suite runner.
  * Requires a successful static build before testing.
@@ -52,14 +53,7 @@ async function run() {
     await assertPortFree();
     preview = spawn(
       process.execPath,
-      [
-        path.resolve('node_modules/astro/astro.js'),
-        'preview',
-        '--host',
-        'localhost',
-        '--port',
-        port,
-      ],
+      [resolveAstroCli(), 'preview', '--host', 'localhost', '--port', port],
       { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'] }
     );
     preview.stdout?.on('data', (chunk) => {

@@ -1,3 +1,4 @@
+import { resolveAstroCli } from './resolve-astro-cli.mjs';
 /** Native M-Pesa UI checks. Every API/payment/SSO response is an isolated fixture. */
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -282,7 +283,7 @@ try {
     await new Promise((resolve) => probe.close(resolve));
     preview = spawn(
       process.execPath,
-      ['node_modules/astro/astro.js', 'preview', '--host', '127.0.0.1', '--port', '4323'],
+      [resolveAstroCli(), 'preview', '--host', '127.0.0.1', '--port', '4323'],
       { stdio: 'ignore' }
     );
     for (let attempt = 0; attempt < 60; attempt++) {
