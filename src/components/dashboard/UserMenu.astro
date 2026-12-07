@@ -89,7 +89,8 @@ const menuItems = [
     type="button"
     id="user-menu-button"
     aria-label="User menu"
-    aria-haspopup="true"
+    aria-haspopup="menu"
+    aria-controls="user-menu-dropdown"
     aria-expanded="false"
     class="user-menu-button"
   >
@@ -318,10 +319,8 @@ const menuItems = [
       dropdown?.classList.remove('hidden');
       currentFocusIndex = -1;
 
-      // Focus first menu item
-      setTimeout(() => {
-        focusMenuItem(0);
-      }, 50);
+      // Focus immediately; a delayed callback could steal focus from another control.
+      focusMenuItem(0);
     }
 
     /**
@@ -361,10 +360,14 @@ const menuItems = [
     function handleKeyDown(event: KeyboardEvent) {
       const isExpanded = button?.getAttribute('aria-expanded') === 'true';
 
-      // If menu is closed and user presses Enter or Space on button
-      if (!isExpanded && (event.key === 'Enter' || event.key === ' ')) {
-        event.preventDefault();
-        openMenu();
+      // Native button activation handles Enter/Space via click. Only the menu's
+      // own keyboard events reach this handler; unrelated controls remain native.
+      if (!isExpanded) {
+        if (event.currentTarget === button && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+          event.preventDefault();
+          openMenu();
+          if (event.key === 'ArrowUp') focusMenuItem(menuItems.length - 1);
+        }
         return;
       }
 
@@ -422,13 +425,15 @@ const menuItems = [
 
     // Event Listeners
     button.addEventListener('click', toggleMenu);
-    document.addEventListener('keydown', handleKeyDown);
+    button.addEventListener('keydown', handleKeyDown);
+    dropdown.addEventListener('keydown', handleKeyDown);
     document.addEventListener('click', handleClickOutside);
 
     // Cleanup function for page transitions
     return () => {
       button.removeEventListener('click', toggleMenu);
-      document.removeEventListener('keydown', handleKeyDown);
+      button.removeEventListener('keydown', handleKeyDown);
+      dropdown.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('click', handleClickOutside);
     };
   }
