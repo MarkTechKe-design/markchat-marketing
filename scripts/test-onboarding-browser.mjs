@@ -33,12 +33,15 @@ async function setup({
   verificationRequired = false,
   unavailable = false,
   ssoUrl = null,
+  ready = false,
 } = {}) {
   const context = await browser.newContext();
   const page = await context.newPage();
   const requests = [];
   const errors = [];
   let phase = 'initial';
+  let workspaceReady = ready;
+  const launchUrl = 'https://app.markchat.co.ke/app/accounts/12/dashboard?token=fixture-launch';
   const paymentAttempts = new Map();
   page.on('pageerror', (error) => errors.push(error.message));
   await context.route('**/*', async (route) => {
@@ -91,6 +94,7 @@ async function setup({
         response = envelope({ otpVerificationToken: 'signed.email.proof', expiresInSeconds: 600 });
       } else if (url.pathname === '/api/v1/registration') {
         assert.equal(body.otpVerificationToken, 'signed.email.proof');
+        assert.equal(body.planId, 'growth');
         response = envelope({
           registrationId: 'fixture-registration',
           status: 'pending',
@@ -151,9 +155,36 @@ async function setup({
         const subscription = trialHours === 0 && phase !== 'complete';
         response = envelope({
           status: !verification && !subscription ? 'completed' : 'pending',
+          tenantId: 'fixture-tenant',
           trialHours,
           paymentRequirements: { verification, subscription },
         });
+      } else if (url.pathname === '/api/v1/billing/subscription') {
+        assert.equal(request.headers().authorization, 'Bearer fixture.customer.session');
+        response = {
+          success: true,
+          tenant: { id: 'fixture-tenant', name: 'Example Business', chatwootAccountId: 12 },
+          subscription: {
+            planId: 'growth',
+            status: trialHours ? 'trialing' : 'active',
+            billingCycle: 'monthly',
+            currentPeriodEnd: null,
+          },
+          plan: { id: 'growth', name: 'Growth' },
+          entitlements: {
+            accessAllowed: true,
+            coreSyncStatus: workspaceReady ? 'synced' : 'pending',
+            workspaceProvisioningStatus: workspaceReady ? 'ready_to_verify' : 'provisioning_pending',
+            trialInfo: null,
+          },
+          capabilities: { canCheckout: true, canChangePlan: true, billingCycles: ['monthly'] },
+        };
+      } else if (url.pathname === '/api/v1/auth/sso') {
+        assert.equal(request.headers().authorization, 'Bearer fixture.customer.session');
+        assert.equal(request.method(), 'POST');
+        assert.equal(workspaceReady, true, 'SSO must not be requested before sync');
+        assert.equal(phase, 'complete', 'SSO must not be requested before payment completion');
+        response = { success: true, url: launchUrl };
       } else if (
         url.pathname.endsWith('/auth/login') ||
         url.pathname.endsWith('/auth/google/exchange')
@@ -197,6 +228,10 @@ async function setup({
     setPhase: (value) => {
       phase = value;
     },
+    setReady: (value) => {
+      workspaceReady = value;
+    },
+    launchUrl,
   };
 }
 
@@ -306,9 +341,28 @@ try {
     await fixture.page.waitForURL('https://checkout.paystack.com/subscription');
     fixture.setPhase('complete');
     await fixture.page.goto(base + '/billing/return?reference=subscription-reference');
-    await fixture.page.waitForURL(
-      (url) => url.pathname === '/billing' && url.searchParams.get('plan') === 'growth'
+    await fixture.page.locator('#state-pending').waitFor({ state: 'visible' });
+    assert.match(await fixture.page.locator('#pending-reason').textContent(), /do not pay again/i);
+    assert.equal(await fixture.page.locator('#step-payment').getAttribute('data-state'), 'complete');
+    assert.equal(
+      await fixture.page.locator('#launch-workspace-btn').getAttribute('aria-disabled'),
+      'true'
     );
+    assert.equal(fixture.requests.filter((r) => r.path.endsWith('/auth/sso')).length, 0);
+    assert.equal(fixture.requests.filter((r) => r.path.endsWith('/session')).length, 1);
+    fixture.setReady(true);
+    await fixture.page.locator('#retry-status-btn').click();
+    await fixture.page.locator('#state-success').waitFor({ state: 'visible' });
+    assert.equal(
+      await fixture.page.locator('#launch-workspace-btn').getAttribute('aria-disabled'),
+      'false'
+    );
+    assert.equal(fixture.requests.filter((r) => r.path.endsWith('/session')).length, 1);
+    assert.equal(fixture.requests.filter((r) => r.path.endsWith('/subscription-checkout')).length, 1);
+    assert.equal(fixture.requests.filter((r) => r.path.endsWith('/auth/sso')).length, 1);
+    await fixture.page.locator('#launch-workspace-btn').click();
+    await fixture.page.waitForURL(fixture.launchUrl);
+    assert.equal(fixture.requests.filter((r) => r.path.endsWith('/auth/sso')).length, 2);
     assert.equal(
       fixture.requests.filter((r) => r.path.endsWith('/verification-checkout')).length,
       0
@@ -318,11 +372,11 @@ try {
     assert.deepEqual(fixture.errors, []);
     await fixture.context.close();
     console.log(
-      'PASS zero trial: subscription checkout, payment return, authenticated billing fallback'
+      'PASS zero trial: paid receipt blocks launch until sync, then refreshes secure SSO'
     );
   }
   {
-    const fixture = await setup({ trialHours: 0, verificationRequired: true });
+    const fixture = await setup({ trialHours: 0, verificationRequired: true, ready: true });
     await fillVerifiedRegistration(fixture.page);
     await fixture.page.locator('#register-submit-button').click();
     await fixture.page.waitForURL('https://checkout.paystack.com/verification');
@@ -332,9 +386,15 @@ try {
     await fixture.page.waitForURL('https://checkout.paystack.com/subscription');
     fixture.setPhase('complete');
     await fixture.page.goto(base + '/billing/return?reference=subscription-reference');
-    await fixture.page.waitForURL(
-      (url) => url.pathname === '/billing' && url.searchParams.get('plan') === 'growth'
+    await fixture.page.locator('#state-success').waitFor({ state: 'visible' });
+    assert.equal(
+      await fixture.page.locator('#launch-workspace-btn').getAttribute('aria-disabled'),
+      'false'
     );
+    assert.equal(fixture.requests.filter((r) => r.path.endsWith('/session')).length, 1);
+    assert.equal(fixture.requests.filter((r) => r.path.endsWith('/auth/sso')).length, 1);
+    await fixture.page.locator('#pending-resume').click();
+    await fixture.page.waitForURL((url) => url.pathname === '/billing');
     assert.equal(
       fixture.requests.filter((r) => r.path.endsWith('/verification-checkout')).length,
       1
