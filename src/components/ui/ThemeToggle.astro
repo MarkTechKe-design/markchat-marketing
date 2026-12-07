@@ -29,7 +29,7 @@ import { Icon } from 'astro-icon/components';
 
 <button
   type="button"
-  aria-label="Toggle dark mode"
+  aria-label="Dark mode"
   aria-pressed="false"
   class="theme-toggle cursor-pointer p-2 rounded-md hover:bg-surface transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
 >
@@ -44,7 +44,8 @@ import { Icon } from 'astro-icon/components';
     const isDark = document.documentElement.classList.contains('dark');
     document.querySelectorAll<HTMLButtonElement>('.theme-toggle').forEach((button) => {
       button.setAttribute('aria-pressed', String(isDark));
-      button.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+      // Keep the accessible name stable for a toggle; aria-pressed conveys its state.
+      button.setAttribute('aria-label', 'Dark mode');
       button.querySelector('.sun-icon')?.classList.toggle('hidden', !isDark);
       button.querySelector('.moon-icon')?.classList.toggle('hidden', isDark);
     });

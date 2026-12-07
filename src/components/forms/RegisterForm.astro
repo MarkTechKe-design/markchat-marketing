@@ -48,6 +48,7 @@ const controlPlaneUrl =
       <button
         type="button"
         id="step-1-indicator"
+        aria-label="Step 1: Organization details"
         class="flex items-center gap-2 text-xs font-semibold text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-1.5 py-0.5 cursor-pointer"
         aria-current="step"
       >
@@ -70,6 +71,7 @@ const controlPlaneUrl =
       <button
         type="button"
         id="step-2-indicator"
+        aria-label="Step 2: Security and plan"
         class="flex items-center gap-2 text-xs font-medium text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-1.5 py-0.5 cursor-pointer"
       >
         <span
@@ -84,7 +86,7 @@ const controlPlaneUrl =
 
     <!-- Mobile Step Name Label -->
     <div class="text-xs font-medium text-text-muted sm:hidden text-center mt-1">
-      <span id="mobile-step-label">Step 1 of 2: Organization details</span>
+      <span id="mobile-step-label" role="status">Step 1 of 2: Organization details</span>
     </div>
   </div>
 
@@ -662,9 +664,9 @@ const controlPlaneUrl =
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"
             ></path>
           </svg>
-          Workspace ready!
+          Registration confirmed
         </p>
-        <p class="text-xs mt-0.5">Redirecting to your new dashboard...</p>
+        <p class="text-xs mt-0.5">Opening your account. Workspace access is verified separately.</p>
       </div>
 
       <!-- Error State -->
@@ -1287,6 +1289,8 @@ const controlPlaneUrl =
         return;
       }
       currentStep = 2;
+      step1Indicator?.removeAttribute('aria-current');
+      step2Indicator?.setAttribute('aria-current', 'step');
       step1Container?.classList.add('hidden');
       step2Container?.classList.remove('hidden');
 
@@ -1309,9 +1313,12 @@ const controlPlaneUrl =
           'flex items-center gap-2 text-xs font-semibold text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-1.5 py-0.5 cursor-pointer';
       }
 
-      passwordInput?.focus();
+      if (google) step2Indicator?.focus();
+      else passwordInput?.focus();
     } else {
       currentStep = 1;
+      step2Indicator?.removeAttribute('aria-current');
+      step1Indicator?.setAttribute('aria-current', 'step');
       step2Container?.classList.add('hidden');
       step1Container?.classList.remove('hidden');
 
@@ -1333,6 +1340,7 @@ const controlPlaneUrl =
         step2Indicator.className =
           'flex items-center gap-2 text-xs font-medium text-text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded px-1.5 py-0.5 cursor-pointer';
       }
+      businessNameInput.focus();
     }
   }
 
@@ -1781,7 +1789,7 @@ const controlPlaneUrl =
         signIn.classList.remove('hidden');
       }
       throw new RegistrationError(
-        'Your workspace is ready, but the secure setup session expired. Sign in to continue.'
+        'Your registration is confirmed, but the secure setup session expired. Sign in to check workspace readiness.'
       );
     }
     persistCustomerSession(handoff.token);
