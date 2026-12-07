@@ -70,4 +70,3 @@ jobs:
           "$RUNNER_TEMP/markchat-browser-tools/node_modules/.bin/playwright" install --with-deps chromium
           node scripts/test-daraja-browser.mjs
           node scripts/test-onboarding-browser.mjs
-

@@ -160,7 +160,7 @@ test('the built site has no substitute brand M, missing favicon, or upstream pro
     let content = html
       .replace(/<!--[^]*?-->/g, '')
       .replace(/<(script|style)\b[^>]*>[^]*?<\/\1>/g, '');
-    if (file === 'docs/website-live-chat/index.html') {
+    if (file.replace(/\\/g, '/') === 'docs/website-live-chat/index.html') {
       assert.match(content, /\bwindow\.chatwootSDK\./);
       assert.match(content, /'chatwoot:ready'/);
       assert.match(content, /\bwindow\.\$chatwoot\./);
