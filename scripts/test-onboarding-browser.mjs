@@ -174,7 +174,9 @@ async function setup({
           entitlements: {
             accessAllowed: true,
             coreSyncStatus: workspaceReady ? 'synced' : 'pending',
-            workspaceProvisioningStatus: workspaceReady ? 'ready_to_verify' : 'provisioning_pending',
+            workspaceProvisioningStatus: workspaceReady
+              ? 'ready_to_verify'
+              : 'provisioning_pending',
             trialInfo: null,
           },
           capabilities: { canCheckout: true, canChangePlan: true, billingCycles: ['monthly'] },
@@ -343,7 +345,10 @@ try {
     await fixture.page.goto(base + '/billing/return?reference=subscription-reference');
     await fixture.page.locator('#state-pending').waitFor({ state: 'visible' });
     assert.match(await fixture.page.locator('#pending-reason').textContent(), /do not pay again/i);
-    assert.equal(await fixture.page.locator('#step-payment').getAttribute('data-state'), 'complete');
+    assert.equal(
+      await fixture.page.locator('#step-payment').getAttribute('data-state'),
+      'complete'
+    );
     assert.equal(
       await fixture.page.locator('#launch-workspace-btn').getAttribute('aria-disabled'),
       'true'
@@ -358,7 +363,10 @@ try {
       'false'
     );
     assert.equal(fixture.requests.filter((r) => r.path.endsWith('/session')).length, 1);
-    assert.equal(fixture.requests.filter((r) => r.path.endsWith('/subscription-checkout')).length, 1);
+    assert.equal(
+      fixture.requests.filter((r) => r.path.endsWith('/subscription-checkout')).length,
+      1
+    );
     assert.equal(fixture.requests.filter((r) => r.path.endsWith('/auth/sso')).length, 1);
     await fixture.page.locator('#launch-workspace-btn').click();
     await fixture.page.waitForURL(fixture.launchUrl);
