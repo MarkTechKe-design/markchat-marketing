@@ -50,8 +50,14 @@ async function persistLead(
   const origin = staging ? 'http://cms-runtime:4100' : 'https://api.markchat.co.ke';
   if (configured !== origin || (staging && new URL(context.request.url).origin !== 'http://127.0.0.1:14321')) return diagnostic('origin_config');
   if (!staging && (!trustedHttpsBase(configured) || context.env.CMS_LEAD_TRANSPORT)) return null;
+  const transport = (context.env as EdgeContext['env'] & {
+    CMS_LEAD_SERVICE?: { fetch(url: string, init: RequestInit): Promise<Response> };
+  }).CMS_LEAD_SERVICE;
+  if (staging && typeof transport?.fetch !== 'function') return diagnostic('binding_missing');
+  if (!staging && transport !== undefined) return null;
   try {
-    const response = await fetch(origin + '/api/internal/cms/leads', {
+    const url = origin + '/api/internal/cms/leads';
+    const init: RequestInit = {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -61,9 +67,12 @@ async function persistLead(
         ...(staging ? { Origin: 'http://127.0.0.1:14321' } : {}),
       },
       body: JSON.stringify(input),
-      signal: AbortSignal.timeout(5000),
-      redirect: 'error',
-    });
+      redirect: 'manual',
+    };
+    // The local service binding is bounded by the adapter; no global HTTP fallback.
+    const response = staging
+      ? await transport!.fetch(url, init)
+      : await fetch(url, { ...init, signal: AbortSignal.timeout(5000), redirect: 'error' });
     if (response.status === 409) return 'conflict';
     if (![200, 201].includes(response.status)) return diagnostic('upstream_status', response.status);
     const value: unknown = await response.json();
