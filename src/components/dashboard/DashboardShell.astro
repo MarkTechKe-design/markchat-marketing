@@ -33,7 +33,7 @@ interface Props {
 const { breadcrumbs } = Astro.props;
 ---
 
-<div class="dashboard-shell min-h-screen bg-background">
+<div class="dashboard-shell min-h-screen bg-background" hidden inert>
   <!-- Desktop Sidebar - Hidden on mobile (< 768px) -->
   <Sidebar />
 
@@ -66,6 +66,7 @@ const { breadcrumbs } = Astro.props;
 </div>
 
 <style>
+  .dashboard-shell[hidden] { display: none; }
   .dashboard-shell {
     display: flex;
     position: relative;

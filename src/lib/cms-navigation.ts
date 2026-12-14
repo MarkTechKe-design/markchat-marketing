@@ -61,12 +61,12 @@ export function initializeCmsDashboard(page: Document, location: Location, sessi
 
   const token = cmsToken(session);
   const login = prefix + '/dashboard/login?redirect=' + encodeURIComponent(location.pathname);
-  if (!token) { location.assign(login); return; }
   const shell = page.querySelector<HTMLElement>('.dashboard-shell');
-  if (shell) shell.inert = true;
+  if (shell) { shell.inert = true; shell.hidden = true; }
+  if (!token) { location.assign(login); return; }
   void verifyCmsSession(cmsBrowserBase(location.pathname), token).then(valid => {
     if (!valid) { session.removeItem('markchat_admin_token'); location.assign(login); return; }
-    if (shell) shell.inert = false;
+    if (shell) { shell.inert = false; shell.hidden = false; }
   }).catch(() => {
     if (shell) {
       const notice = page.createElement('p');

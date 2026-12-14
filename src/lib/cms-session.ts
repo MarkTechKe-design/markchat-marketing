@@ -1,8 +1,9 @@
 export const CMS_TOKEN_KEY = 'markchat_admin_token';
 export function cmsBrowserBase(pathname: string): string {
   if (pathname.startsWith('/_cms/dashboard')) return '/_cms';
-  if (typeof window !== 'undefined' && window.location.origin === 'http://127.0.0.1:14321') return '/_cms';
-  return import.meta.env.PUBLIC_BRIDGE_API_URL || 'http://localhost:4000';
+  const configured = import.meta.env.PUBLIC_CMS_BROWSER_BASE || '/_cms';
+  if (configured !== '/_cms') throw Error('CMS browser base must be the restricted same-origin mount');
+  return configured;
 }
 export function cmsToken(storage: Storage): string {
   const value = storage.getItem(CMS_TOKEN_KEY) || '';
