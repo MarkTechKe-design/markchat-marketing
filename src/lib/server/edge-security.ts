@@ -14,6 +14,7 @@ export interface EdgeEnv {
   RATE_HASH_SECRET?: string;
   CMS_API_BASE_URL?: string;
   CMS_SERVICE_TOKEN?: string;
+  CMS_LEAD_TRANSPORT?: 'private-staging';
   CONTROL_PLANE_API_URL?: string;
   RESEND_API_KEY?: string;
   RESEND_FROM_EMAIL?: string;

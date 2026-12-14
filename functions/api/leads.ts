@@ -10,7 +10,7 @@ import {
 } from '../../src/lib/server/edge-security.ts';
 
 function leadEnvelope(input: NonNullable<ReturnType<typeof parseLead>>) {
-  const id = crypto.randomUUID();
+  const id = '';
   const adminReply = adminReplyMailto(input);
   return {
     id,
@@ -32,36 +32,43 @@ function leadEnvelope(input: NonNullable<ReturnType<typeof parseLead>>) {
     adminReplyMailto: adminReply,
   };
 }
+const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+type Receipt = { id: string; duplicate: boolean };
 async function persistLead(
   context: EdgeContext,
-  lead: ReturnType<typeof leadEnvelope>
-): Promise<boolean> {
-  const base = trustedHttpsBase(context.env.CMS_API_BASE_URL);
-  if (!base) return false;
-  const url = new URL('/api/public/leads', base);
-  // Do not embed server credentials in the lead or return them to the browser.
+  input: NonNullable<ReturnType<typeof parseLead>>,
+  submissionId: string
+): Promise<Receipt | 'conflict' | null> {
+  const staging = context.env.CMS_LEAD_TRANSPORT === 'private-staging';
+  const configured = context.env.CMS_API_BASE_URL;
+  const secret = context.env.CMS_SERVICE_TOKEN;
+  if (!secret || !/^mc_lead_[a-f0-9]{64}$/.test(secret)) return null;
+  const origin = staging ? 'http://cms-runtime:4100' : 'https://api.markchat.co.ke';
+  if (configured !== origin || (staging && new URL(context.request.url).origin !== 'http://127.0.0.1:14321')) return null;
+  if (!staging && (!trustedHttpsBase(configured) || context.env.CMS_LEAD_TRANSPORT)) return null;
   try {
-    const response = await fetch(url.toString(), {
+    const response = await fetch(origin + '/api/internal/cms/leads', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
-        ...(context.env.CMS_SERVICE_TOKEN
-          ? { Authorization: 'Bearer ' + context.env.CMS_SERVICE_TOKEN }
-          : {}),
-        'Idempotency-Key': lead.id,
+        Authorization: 'Bearer ' + secret,
+        'Idempotency-Key': submissionId,
+        ...(staging ? { Origin: 'http://127.0.0.1:14321' } : {}),
       },
-      body: JSON.stringify(lead),
+      body: JSON.stringify(input),
       signal: AbortSignal.timeout(5000),
       redirect: 'error',
     });
-    if (response.status !== 200 && response.status !== 201) return false;
-    const json: unknown = await response.json();
-    return Boolean(
-      json && typeof json === 'object' && (json as { success?: unknown }).success === true
-    );
+    if (response.status === 409) return 'conflict';
+    if (![200, 201].includes(response.status)) return null;
+    const value: unknown = await response.json();
+    if (!value || typeof value !== 'object') return null;
+    const receipt = value as { success?: unknown; persisted?: unknown; id?: unknown; duplicate?: unknown };
+    if (receipt.success !== true || receipt.persisted !== true || typeof receipt.id !== 'string' || !UUID.test(receipt.id) || receipt.duplicate !== (response.status === 200)) return null;
+    return { id: receipt.id, duplicate: receipt.duplicate };
   } catch {
-    return false;
+    return null;
   }
 }
 async function notifyAdmin(
@@ -144,10 +151,11 @@ export async function onRequestPost(context: EdgeContext): Promise<Response> {
   const input = parseLead(parsed);
   if (!input) return httpJson({ success: false, error: 'Please check the form fields.' }, 400);
 
-  const lead = leadEnvelope(input);
-  const persisted = await persistLead(context, lead);
-  const notified = await notifyAdmin(context, lead);
-  if (!persisted && !notified) {
+  const submissionId = context.request.headers.get('Idempotency-Key');
+  if (!submissionId || !UUID.test(submissionId)) return httpJson({ success: false, error: 'Invalid submission identity' }, 400);
+  const persisted = await persistLead(context, input, submissionId);
+  if (persisted === 'conflict') return httpJson({ success: false, error: 'Submission identity conflict' }, 409);
+  if (!persisted) {
     return httpJson(
       {
         success: false,
@@ -156,13 +164,19 @@ export async function onRequestPost(context: EdgeContext): Promise<Response> {
       502
     );
   }
+  const lead = { ...leadEnvelope(input), id: persisted.id };
+  const notified = !persisted.duplicate && context.env.CMS_LEAD_TRANSPORT !== 'private-staging'
+    ? await notifyAdmin(context, lead).catch(() => false)
+    : false;
   return httpJson(
     {
       success: true,
+      persisted: true,
+      duplicate: persisted.duplicate,
       message: 'Thank you. Your inquiry was saved and our team can follow up.',
       notificationSent: notified,
       id: lead.id,
     },
-    201
+    persisted.duplicate ? 200 : 201
   );
 }

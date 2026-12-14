@@ -258,6 +258,8 @@ import { Icon } from 'astro-icon/components';
 
     const history: Array<{ role: 'user' | 'assistant'; text: string }> = [];
     let previousFocus: HTMLElement | null = null;
+    let leadAttempt: { body: string; id: string } | null = null;
+    let leadBusy = false;
 
     const setMode = (mode: 'live' | 'guide') => {
       if (status) status.textContent = mode === 'live' ? 'AI Assistant • Live' : 'Product Guide';
@@ -282,7 +284,7 @@ import { Icon } from 'astro-icon/components';
     }
 
     function showLead() {
-      if (leadStart) leadStart.value = String(Date.now());
+      if (leadStart && !leadStart.value) leadStart.value = String(Date.now());
       leadForm?.classList.remove('hidden');
       composer?.classList.add('hidden');
       if (list) list.scrollTop = list.scrollHeight;
@@ -397,7 +399,8 @@ import { Icon } from 'astro-icon/components';
 
     leadForm.addEventListener('submit', async (event) => {
       event.preventDefault();
-      if (!leadForm.reportValidity()) return;
+      if (leadBusy || !leadForm.reportValidity()) return;
+      leadBusy = true;
       if (leadSubmit) leadSubmit.disabled = true;
       const values = new FormData(leadForm);
       const transcriptSummary = history
@@ -418,12 +421,14 @@ import { Icon } from 'astro-icon/components';
         consent: values.get('consent') === 'on',
         website: String(values.get('website') || ''),
       };
+      const body = JSON.stringify(data);
+      if (!leadAttempt || leadAttempt.body !== body) leadAttempt = { body, id: crypto.randomUUID() };
       try {
         const response = await fetch('/api/leads', {
           method: 'POST',
           credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify(data),
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'Idempotency-Key': leadAttempt.id },
+          body,
           signal: AbortSignal.timeout(11000),
         });
         const result: unknown = await response.json();
@@ -431,7 +436,8 @@ import { Icon } from 'astro-icon/components';
           ![200, 201].includes(response.status) ||
           !result ||
           typeof result !== 'object' ||
-          (result as { success?: unknown }).success !== true
+          (result as { success?: unknown }).success !== true ||
+          (result as { persisted?: unknown }).persisted !== true
         ) {
           throw new Error('Lead not saved');
         }
@@ -448,6 +454,8 @@ import { Icon } from 'astro-icon/components';
           leadFeedback.className = 'text-xs text-rose-700 dark:text-rose-300';
         }
         if (leadSubmit) leadSubmit.disabled = false;
+      } finally {
+        leadBusy = false;
       }
     });
     // Mobile virtual keyboards sometimes shrink only the visual viewport.
