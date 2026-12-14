@@ -2304,17 +2304,6 @@ function getLocalItem<T>(key: string, defaultValue: T): T {
   }
 }
 
-function setLocalItem<T>(key: string, value: T): void {
-  if (typeof window === 'undefined') {
-    serverMemoryStore.set(key, value);
-    return;
-  }
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch (e) {
-    console.warn(`[MarkChat CMS] Error saving ${key} to localStorage:`, e);
-  }
-}
 
 type ApiRequestOptions = Parameters<typeof fetch>[1];
 
@@ -2342,7 +2331,16 @@ async function committedEditorial<T extends object>(path: string, input: T, meth
   };
   const receipt = await request(path,draft,method);
   if(receipt.saved!==true || typeof receipt.revision!=='string' || !/^[a-f0-9-]{36}$/.test(receipt.revision)) throw Error('No committed draft receipt.');
-  const canonical = (v: any): any => Array.isArray(v)?v.map(canonical):v && typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+  const canonical = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(canonical);
+    if (value !== null && typeof value === 'object') {
+      const record = value as Record<string, unknown>;
+      return Object.fromEntries(
+        Object.keys(record).sort().map((key) => [key, canonical(record[key])])
+      );
+    }
+    return value;
+  };
   if(JSON.stringify(canonical(receipt.content))!==JSON.stringify(canonical(draft))) throw Error('CMS returned different draft content.');
   if(desired==='published'){
     const target = method==='PUT'?path:path+'/'+encodeURIComponent(draft.id);
@@ -3039,9 +3037,9 @@ export async function updateHeroMediaSettings(
  * without a confirmed HTTP response and approved media URL.
  */
 export async function uploadHeroMediaAsset(
-  page: HeroMediaPage,
-  variant: 'desktop' | 'mobile',
-  file: File
+  _page: HeroMediaPage,
+  _variant: 'desktop' | 'mobile',
+  _file: File
 ): Promise<string> {
   throw Error('This operation is unavailable in the independent CMS integration.');
 }
@@ -3492,7 +3490,7 @@ export async function adminFetchAllCmsData() {
 /**
  * Save pricing matrix and feature gates
  */
-export async function savePlanMatrix(matrix: PricingMatrixResponse): Promise<boolean> {
+export async function savePlanMatrix(_matrix: PricingMatrixResponse): Promise<boolean> {
   throw Error('This operation is unavailable in the independent CMS integration.');
 }
 
@@ -3562,20 +3560,12 @@ export async function upsertBlogPost(
   return await committedEditorial('blogs', saved);
 }
 
-function generateCareerSlug(title: string): string {
-  return title
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/[\s_-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
 
 /**
  * Upsert career role (Add or Edit)
  */
 export async function upsertCareer(
-  career: Partial<Career> & { title: string; department: string; location: string }
+  _career: Partial<Career> & { title: string; department: string; location: string }
 ): Promise<Career> {
   throw Error('This operation is unavailable in the independent CMS integration.');
 }
@@ -3661,7 +3651,7 @@ export async function upsertFaqCategory(
 /**
  * Delete FAQ Category item
  */
-export async function deleteFaqCategory(id: string): Promise<boolean> {
+export async function deleteFaqCategory(_id: string): Promise<boolean> {
   throw Error('This operation is unavailable in the independent CMS integration.');
 }
 
@@ -3847,7 +3837,7 @@ export async function upsertLegalPolicy(
 /**
  * Delete legal policy by ID
  */
-export async function deleteLegalPolicy(id: string): Promise<boolean> {
+export async function deleteLegalPolicy(_id: string): Promise<boolean> {
   throw Error('This operation is unavailable in the independent CMS integration.');
 }
 
@@ -4069,7 +4059,7 @@ export async function updateMarkcopilotCapability(
 /**
  * Delete Markcopilot capability
  */
-export async function deleteMarkcopilotCapability(id: string): Promise<boolean> {
+export async function deleteMarkcopilotCapability(_id: string): Promise<boolean> {
   throw Error('This operation is unavailable in the independent CMS integration.');
 }
 
@@ -4077,10 +4067,10 @@ export async function deleteMarkcopilotCapability(id: string): Promise<boolean> 
  * Update lifecycle status of any CMS item
  */
 export async function updateItemStatus(
-  collection:
+  _collection:
     'blogs' | 'careers' | 'faqs' | 'leads' | 'integrations' | 'legal' | 'features' | 'markcopilot',
-  id: string,
-  status: CmsLifecycleStatus | 'new' | 'contacted' | 'qualified' | 'closed'
+  _id: string,
+  _status: CmsLifecycleStatus | 'new' | 'contacted' | 'qualified' | 'closed'
 ): Promise<boolean> {
   throw Error('This operation is unavailable in the independent CMS integration.');
 }
@@ -4089,9 +4079,9 @@ export async function updateItemStatus(
  * Delete any CMS item by ID
  */
 export async function deleteCmsItem(
-  collection:
+  _collection:
     'blogs' | 'careers' | 'faqs' | 'leads' | 'integrations' | 'legal' | 'features' | 'markcopilot',
-  id: string
+  _id: string
 ): Promise<boolean> {
   throw Error('This operation is unavailable in the independent CMS integration.');
 }
