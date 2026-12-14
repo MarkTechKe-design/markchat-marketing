@@ -40,11 +40,15 @@ async function persistLead(
   submissionId: string
 ): Promise<Receipt | 'conflict' | null> {
   const staging = context.env.CMS_LEAD_TRANSPORT === 'private-staging';
+  const diagnostic = (stage: string, status?: number): null => {
+    if (staging) console.warn('LEAD_DIAGNOSTIC ' + stage + (status === undefined ? '' : ' ' + status));
+    return null;
+  };
   const configured = context.env.CMS_API_BASE_URL;
   const secret = context.env.CMS_SERVICE_TOKEN;
-  if (!secret || !/^mc_lead_[a-f0-9]{64}$/.test(secret)) return null;
+  if (!secret || !/^mc_lead_[a-f0-9]{64}$/.test(secret)) return diagnostic('credential_config');
   const origin = staging ? 'http://cms-runtime:4100' : 'https://api.markchat.co.ke';
-  if (configured !== origin || (staging && new URL(context.request.url).origin !== 'http://127.0.0.1:14321')) return null;
+  if (configured !== origin || (staging && new URL(context.request.url).origin !== 'http://127.0.0.1:14321')) return diagnostic('origin_config');
   if (!staging && (!trustedHttpsBase(configured) || context.env.CMS_LEAD_TRANSPORT)) return null;
   try {
     const response = await fetch(origin + '/api/internal/cms/leads', {
@@ -61,14 +65,15 @@ async function persistLead(
       redirect: 'error',
     });
     if (response.status === 409) return 'conflict';
-    if (![200, 201].includes(response.status)) return null;
+    if (![200, 201].includes(response.status)) return diagnostic('upstream_status', response.status);
     const value: unknown = await response.json();
-    if (!value || typeof value !== 'object') return null;
+    if (!value || typeof value !== 'object') return diagnostic('receipt_shape');
     const receipt = value as { success?: unknown; persisted?: unknown; id?: unknown; duplicate?: unknown };
-    if (receipt.success !== true || receipt.persisted !== true || typeof receipt.id !== 'string' || !UUID.test(receipt.id) || receipt.duplicate !== (response.status === 200)) return null;
+    if (receipt.success !== true || receipt.persisted !== true || typeof receipt.id !== 'string' || !UUID.test(receipt.id) || receipt.duplicate !== (response.status === 200)) return diagnostic('receipt_contract');
     return { id: receipt.id, duplicate: receipt.duplicate };
-  } catch {
-    return null;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    return diagnostic(/private|prohibit|not allowed|denied/i.test(message) ? 'network_policy' : /dns|resolve|enotfound/i.test(message) ? 'dns_failure' : /abort|timeout/i.test(message) ? 'timeout' : 'transport_failure');
   }
 }
 async function notifyAdmin(
