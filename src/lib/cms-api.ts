@@ -5,6 +5,7 @@
  * with fallback Kenyan seed data and local state management for the Single-Admin CMS.
  */
 
+import { cmsBrowserBase, cmsToken } from './cms-session';
 import type { HeroMediaPage, HeroMediaSettings } from './types';
 import { normalizeHeroMedia } from './hero-media.ts';
 import { hasLegacySmsOffer, hasUnsupportedSmsProviderClaim } from './sms-product-policy.ts';
@@ -424,13 +425,7 @@ export interface LeadItem extends LeadPayload {
 
 // The CMS Bearer authentication contract is unchanged. A CMS mounted on the
 // app host sends its API calls through the same-origin /_cms/api proxy.
-const BRIDGE_API_URL =
-  typeof window !== 'undefined' &&
-  (window.location.pathname.startsWith('/_cms/dashboard') ||
-    window.location.pathname.startsWith('/_cms/dashboardMain'))
-    ? '/_cms'
-    : (typeof import.meta !== 'undefined' && import.meta.env?.PUBLIC_BRIDGE_API_URL) ||
-      'http://localhost:4000';
+const BRIDGE_API_URL = typeof window !== 'undefined' ? cmsBrowserBase(window.location.pathname) : import.meta.env.PUBLIC_BRIDGE_API_URL || 'http://localhost:4000';
 
 const DEFAULT_PRICING_MATRIX: PricingMatrixResponse = {
   tiers: [
@@ -3477,7 +3472,7 @@ export async function fetchLegalPolicyBySlug(slug: string): Promise<LegalPolicy 
 
 function getAdminToken(): string {
   if (typeof window === 'undefined') return '';
-  return window.sessionStorage.getItem('markchat_admin_token') || '';
+  return cmsToken(window.sessionStorage);
 }
 
 /**
@@ -4598,7 +4593,7 @@ export async function fetchAboutContent(): Promise<AboutContent> {
 }
 
 /** Admin requests must never silently fall back to a browser-only save. */
-export async function adminFetchAboutContent(): Promise<AboutContent> {
+export async function adminFetchAboutRecord(): Promise<{content: AboutContent; revision: string | null}> {
   if (!getAdminToken()) throw new Error('A CMS administrator session is required.');
   const res = await apiFetch(`${BRIDGE_API_URL}/api/admin/cms/about/settings`, {
     redirect: 'error',
@@ -4608,14 +4603,16 @@ export async function adminFetchAboutContent(): Promise<AboutContent> {
     },
   });
   if (!res.ok) throw new Error('About CMS bridge is unavailable or access was denied.');
-  const result = (await res.json()) as { content?: unknown };
+  const result = (await res.json()) as { content?: unknown; revision?: unknown };
   if (!isCompleteAboutContent(result.content)) {
     throw new Error('The About CMS record is missing or invalid.');
   }
-  return normalizeAboutContent(result.content);
+  if (result.revision !== null && (typeof result.revision !== 'string' || !/^[a-f0-9-]{36}$/.test(result.revision))) throw Error('Invalid CMS revision');
+  return {content: normalizeAboutContent(result.content), revision: result.revision as string | null};
 }
+export async function adminFetchAboutContent(): Promise<AboutContent> { return (await adminFetchAboutRecord()).content; }
 
-export async function updateAboutContent(content: AboutContent): Promise<AboutContent> {
+export async function saveAboutDraft(content: AboutContent): Promise<{content: AboutContent; revision: string}> {
   if (!getAdminToken()) throw new Error('A CMS administrator session is required.');
   if (!isCompleteAboutContent(content)) throw new Error('Invalid About content.');
   const normalized = normalizeAboutContent(content);
@@ -4629,7 +4626,7 @@ export async function updateAboutContent(content: AboutContent): Promise<AboutCo
     body: JSON.stringify({ content: normalized }),
   });
   if (!res.ok) throw new Error('The About CMS did not acknowledge the save.');
-  const result = (await res.json()) as { content?: unknown; saved?: boolean };
+  const result = (await res.json()) as { content?: unknown; saved?: boolean; revision?: unknown };
   if (result.saved !== true || !isCompleteAboutContent(result.content)) {
     throw new Error('The About CMS did not return a confirmed, valid saved record.');
   }
@@ -4637,5 +4634,18 @@ export async function updateAboutContent(content: AboutContent): Promise<AboutCo
   if (JSON.stringify(saved) !== JSON.stringify(normalized)) {
     throw new Error('The About CMS acknowledged different content. Reload before retrying.');
   }
-  return saved;
+  if (typeof result.revision !== 'string' || !/^[a-f0-9-]{36}$/.test(result.revision)) throw Error('Missing committed revision');
+  return {content:saved,revision:result.revision};
 }
+export async function updateAboutContent(content: AboutContent): Promise<AboutContent> { return (await saveAboutDraft(content)).content; }
+export async function publishAboutDraft(revision: string): Promise<void> {
+  const res = await apiFetch(BRIDGE_API_URL + '/api/admin/cms/about/settings/publish', {
+    method:'POST', redirect:'error', headers:{'Content-Type':'application/json',Authorization:'Bearer '+getAdminToken()},
+    body:JSON.stringify({revision}),
+  });
+  if (res.status===409) throw Error('Draft changed; reload before publishing.');
+  if (!res.ok) throw Error('Publication not confirmed.');
+  const receipt=await res.json();
+  if(receipt.published!==true || receipt.revision!==revision) throw Error('Publication not confirmed.');
+}
+
