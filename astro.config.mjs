@@ -1,5 +1,6 @@
 import { defineConfig } from 'astro/config';
 import { parseArgs } from 'node:util';
+import { releaseClientGraph } from './scripts/release-client-graph.mjs';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import icon from 'astro-icon';
@@ -73,6 +74,6 @@ export default defineConfig({
     }),
   ],
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), ...(process.env.MC_RELEASE_CLIENT_GRAPH ? [releaseClientGraph(process.env.MC_RELEASE_CLIENT_GRAPH)] : [])],
   },
 });
