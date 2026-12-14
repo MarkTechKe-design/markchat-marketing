@@ -54,7 +54,9 @@ const sections = Object.entries(DEFAULT_ABOUT_CONTENT);
           ))
         }
         <button class="btn btn-primary" type="submit">Save About draft</button>
-        <button id="about-publish" class="btn btn-secondary" type="button" disabled>Publish saved revision</button>
+        <button id="about-publish" class="btn btn-secondary" type="button" disabled
+          >Publish saved revision</button
+        >
       </fieldset>
     </form>
   </div>
@@ -73,7 +75,9 @@ const sections = Object.entries(DEFAULT_ABOUT_CONTENT);
 
     const publish = document.querySelector<HTMLButtonElement>('#about-publish');
     let revision: string | null = null;
-    form.addEventListener('input', () => { if (publish) publish.disabled = true; });
+    form.addEventListener('input', () => {
+      if (publish) publish.disabled = true;
+    });
     const populate = (content: unknown) => {
       for (const field of aboutFields(content)) {
         const control = form.elements.namedItem(field.path);
@@ -125,10 +129,13 @@ const sections = Object.entries(DEFAULT_ABOUT_CONTENT);
       publish.disabled = true;
       try {
         await publishAboutDraft(revision);
-        status.textContent = 'CMS publication confirmed. Static site rebuild and deployment are separate.';
+        status.textContent =
+          'CMS publication confirmed. Static site rebuild and deployment are separate.';
       } catch (error) {
         status.textContent = error instanceof Error ? error.message : 'Publication not confirmed.';
-      } finally { fields.disabled = false; }
+      } finally {
+        fields.disabled = false;
+      }
     });
   }
 
