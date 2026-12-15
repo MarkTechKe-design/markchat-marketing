@@ -53,7 +53,10 @@ const sections = Object.entries(DEFAULT_ABOUT_CONTENT);
             </details>
           ))
         }
-        <button class="btn btn-primary" type="submit">Save About content to CMS</button>
+        <button class="btn btn-primary" type="submit">Save About draft</button>
+        <button id="about-publish" class="btn btn-secondary" type="button" disabled
+          >Publish saved revision</button
+        >
       </fieldset>
     </form>
   </div>
@@ -61,7 +64,7 @@ const sections = Object.entries(DEFAULT_ABOUT_CONTENT);
 
 <script>
   import { aboutFields, aboutFromFields } from '@/lib/about-content';
-  import { adminFetchAboutContent, updateAboutContent } from '@/lib/cms-api';
+  import { adminFetchAboutRecord, saveAboutDraft, publishAboutDraft } from '@/lib/cms-api';
 
   function initializeAboutEditor() {
     const form = document.querySelector<HTMLFormElement>('#about-editor-form');
@@ -70,6 +73,11 @@ const sections = Object.entries(DEFAULT_ABOUT_CONTENT);
     if (!form || !fields || !status || form.dataset.initialized) return;
     form.dataset.initialized = 'true';
 
+    const publish = document.querySelector<HTMLButtonElement>('#about-publish');
+    let revision: string | null = null;
+    form.addEventListener('input', () => {
+      if (publish) publish.disabled = true;
+    });
     const populate = (content: unknown) => {
       for (const field of aboutFields(content)) {
         const control = form.elements.namedItem(field.path);
@@ -77,9 +85,11 @@ const sections = Object.entries(DEFAULT_ABOUT_CONTENT);
       }
     };
 
-    void adminFetchAboutContent()
-      .then((content) => {
-        populate(content);
+    void adminFetchAboutRecord()
+      .then((record) => {
+        populate(record.content);
+        revision = record.revision;
+        if (publish) publish.disabled = !revision;
         fields.disabled = false;
         status.textContent =
           'CMS content loaded. Changes require a confirmed save and site rebuild.';
@@ -97,15 +107,32 @@ const sections = Object.entries(DEFAULT_ABOUT_CONTENT);
         if (typeof value === 'string') values.set(key, value);
       }
       fields.disabled = true;
+      if (publish) publish.disabled = true;
       status.textContent = 'Saving to the authenticated CMS…';
       try {
-        const saved = await updateAboutContent(aboutFromFields(values));
-        populate(saved);
+        const saved = await saveAboutDraft(aboutFromFields(values));
+        populate(saved.content);
+        revision = saved.revision;
+        if (publish) publish.disabled = false;
         status.textContent =
-          'CMS save confirmed. Publish in the bridge and rebuild the public site.';
+          'Draft committed. Publish the saved revision explicitly; publication does not rebuild the site.';
       } catch {
         status.textContent =
           'Save not confirmed. Your edits remain in the form; retry after checking access.';
+      } finally {
+        fields.disabled = false;
+      }
+    });
+    publish?.addEventListener('click', async () => {
+      if (!revision || publish.disabled) return;
+      fields.disabled = true;
+      publish.disabled = true;
+      try {
+        await publishAboutDraft(revision);
+        status.textContent =
+          'CMS publication confirmed. Static site rebuild and deployment are separate.';
+      } catch (error) {
+        status.textContent = error instanceof Error ? error.message : 'Publication not confirmed.';
       } finally {
         fields.disabled = false;
       }

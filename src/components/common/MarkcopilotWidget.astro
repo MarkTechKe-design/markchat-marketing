@@ -181,6 +181,8 @@ import { Icon } from 'astro-icon/components';
         >
       </div>
       <input type="hidden" name="startedAt" id="markcopilot-form-started" />
+      <p class="text-[11px] text-text-muted">An interrupted request can be retried in this tab for up to 30 minutes. It is not sent automatically.</p>
+      <button type="button" id="markcopilot-lead-discard" class="hidden text-xs text-text-muted underline">Discard pending request</button>
       <p id="markcopilot-lead-feedback" role="status" aria-live="polite" class="hidden text-xs"></p>
       <button
         type="submit"
@@ -232,6 +234,7 @@ import { Icon } from 'astro-icon/components';
 </div>
 
 <script>
+  import { createLeadRetry, type LeadDraft } from '../../lib/lead-retry';
   function initializeMarkChatAssistant() {
     const panel = document.getElementById('markcopilot-panel');
     const launcher = document.getElementById('markcopilot-launcher');
@@ -258,6 +261,35 @@ import { Icon } from 'astro-icon/components';
 
     const history: Array<{ role: 'user' | 'assistant'; text: string }> = [];
     let previousFocus: HTMLElement | null = null;
+    const retry = createLeadRetry(() => window.sessionStorage);
+    const discard = document.getElementById('markcopilot-lead-discard') as HTMLButtonElement | null;
+    let restored = false;
+    let expiryTimer: number | undefined;
+    function feedback(text: string, success = false) {
+      if (!leadFeedback) return;
+      leadFeedback.textContent = text;
+      leadFeedback.className = success
+        ? 'text-xs text-emerald-700 dark:text-emerald-300'
+        : 'text-xs text-rose-700 dark:text-rose-300';
+    }
+    function clearPendingForm() {
+      leadForm?.reset();
+      if (leadStart) leadStart.value = String(Date.now());
+      discard?.classList.add('hidden');
+      restored = false;
+    }
+    function scheduleExpiry(expires: number) {
+      if (expiryTimer !== undefined) window.clearTimeout(expiryTimer);
+      expiryTimer = window.setTimeout(() => {
+        try {
+          if (!retry.read()) {
+            if (!leadBusy) clearPendingForm();
+            feedback('The retry window has ended. Please contact us before resubmitting if your previous request may have been saved.');
+          }
+        } catch { feedback('Retry storage is unavailable. Please contact us.'); }
+      }, Math.max(0, expires - Date.now()) + 50);
+    }
+    let leadBusy = false;
 
     const setMode = (mode: 'live' | 'guide') => {
       if (status) status.textContent = mode === 'live' ? 'AI Assistant • Live' : 'Product Guide';
@@ -282,7 +314,27 @@ import { Icon } from 'astro-icon/components';
     }
 
     function showLead() {
-      if (leadStart) leadStart.value = String(Date.now());
+      try {
+        const pending = retry.read();
+        if (pending) {
+          discard?.classList.remove('hidden');
+          scheduleExpiry(pending.expires);
+          if (!restored && !leadBusy) {
+            for (const name of ['name', 'email', 'phone', 'businessName', 'interest'] as const) {
+              const field = leadForm?.elements.namedItem(name);
+              if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) field.value = pending.data[name];
+            }
+            if (leadStart) leadStart.value = String(pending.data.startedAt);
+            const consent = leadForm?.elements.namedItem('consent');
+            if (consent instanceof HTMLInputElement) consent.checked = false;
+            restored = true;
+            feedback('Your earlier request may already have been saved. Confirm consent and retry the same request, or discard it before starting a different one.');
+          }
+        }
+      } catch {
+        feedback('Retry storage is unavailable. Please email hello@markchat.co.ke.');
+      }
+      if (leadStart && !leadStart.value) leadStart.value = String(Date.now());
       leadForm?.classList.remove('hidden');
       composer?.classList.add('hidden');
       if (list) list.scrollTop = list.scrollHeight;
@@ -361,6 +413,17 @@ import { Icon } from 'astro-icon/components';
     launcher.addEventListener('click', openWidget);
     close?.addEventListener('click', closeWidget);
     leadDismiss?.addEventListener('click', hideLead);
+    discard?.addEventListener('click', () => {
+      if (leadBusy) return;
+      if (!window.confirm('Discard this pending retry? It may already have been saved. A new request will have a new identity.')) return;
+      try {
+        retry.clear();
+        if (expiryTimer !== undefined) window.clearTimeout(expiryTimer);
+        clearPendingForm();
+        if (leadSubmit) leadSubmit.disabled = false;
+        feedback('Pending retry discarded. You can start a different inquiry.');
+      } catch { feedback('Could not discard safely. Please contact us.'); }
+    });
     composer.addEventListener('submit', (event) => {
       event.preventDefault();
       void ask(messageInput.value);
@@ -397,7 +460,8 @@ import { Icon } from 'astro-icon/components';
 
     leadForm.addEventListener('submit', async (event) => {
       event.preventDefault();
-      if (!leadForm.reportValidity()) return;
+      if (leadBusy || !leadForm.reportValidity()) return;
+      leadBusy = true;
       if (leadSubmit) leadSubmit.disabled = true;
       const values = new FormData(leadForm);
       const transcriptSummary = history
@@ -406,7 +470,7 @@ import { Icon } from 'astro-icon/components';
         .join(' ')
         .replace(new RegExp(String.raw`[\x00-\x1F\x7F]`, 'g'), ' ')
         .slice(0, 1600);
-      const data = {
+      const data: LeadDraft = {
         name: String(values.get('name') || ''),
         email: String(values.get('email') || ''),
         phone: String(values.get('phone') || ''),
@@ -419,11 +483,18 @@ import { Icon } from 'astro-icon/components';
         website: String(values.get('website') || ''),
       };
       try {
+        // Commit the tab-local pending request before the first network operation.
+        // On retry the original transcript, source and start time are reused exactly.
+        const leadAttempt = retry.prepare(data);
+        restored = true;
+        discard?.classList.remove('hidden');
+        scheduleExpiry(leadAttempt.expires);
+        const body = JSON.stringify(leadAttempt.data);
         const response = await fetch('/api/leads', {
           method: 'POST',
           credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify(data),
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'Idempotency-Key': leadAttempt.id },
+          body,
           signal: AbortSignal.timeout(11000),
         });
         const result: unknown = await response.json();
@@ -431,23 +502,30 @@ import { Icon } from 'astro-icon/components';
           ![200, 201].includes(response.status) ||
           !result ||
           typeof result !== 'object' ||
-          (result as { success?: unknown }).success !== true
+          (result as { success?: unknown }).success !== true ||
+          (result as { persisted?: unknown }).persisted !== true ||
+          typeof (result as { id?: unknown }).id !== 'string' ||
+          !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test((result as { id: string }).id) ||
+          (result as { duplicate?: unknown }).duplicate !== (response.status === 200)
         ) {
           throw new Error('Lead not saved');
         }
+        retry.clear(leadAttempt.id);
+        if (expiryTimer !== undefined) window.clearTimeout(expiryTimer);
+        discard?.classList.add('hidden');
         if (leadFeedback) {
           leadFeedback.textContent =
             'Your inquiry was saved successfully. Our team can follow up using your contact details.';
           leadFeedback.className = 'text-xs text-emerald-700 dark:text-emerald-300';
         }
         if (leadSubmit) leadSubmit.disabled = true;
-      } catch {
-        if (leadFeedback) {
-          leadFeedback.textContent =
-            'We could not save your request. Your details are still here. Please email hello@markchat.co.ke.';
-          leadFeedback.className = 'text-xs text-rose-700 dark:text-rose-300';
-        }
+      } catch (error) {
+        feedback(error instanceof Error && error.message === 'PENDING_REQUEST_CHANGED'
+          ? 'Retry the original contact details, or explicitly discard the pending request before sending a different one.'
+          : 'We could not confirm your request. It may already be saved. Retry the same details in this tab, or email hello@markchat.co.ke.');
         if (leadSubmit) leadSubmit.disabled = false;
+      } finally {
+        leadBusy = false;
       }
     });
     // Mobile virtual keyboards sometimes shrink only the visual viewport.

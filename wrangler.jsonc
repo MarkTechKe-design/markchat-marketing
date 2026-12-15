@@ -19,16 +19,13 @@
   "vars": {
     "RESEND_FROM_EMAIL": "leads@markchat.co.ke",
   },
+  // Preview data bindings intentionally absent until an independent D1 is
+  // provisioned and reviewed. Never copy production credentials into Previews Base.
   "previews": {
-    "d1_databases": [
-      {
-        "binding": "MARKCHAT_RATE_DB",
-        "database_name": "markchat-rate-db",
-        "database_id": "8797f32a-bdd1-4614-aa14-558c28fdd04f",
-      },
-    ],
+    "d1_databases": [],
     "vars": {
-      "RESEND_FROM_EMAIL": "leads@markchat.co.ke",
+      "CMS_API_BASE_URL": "https://disabled-preview.invalid",
+      "CONTROL_PLANE_API_URL": "https://disabled-preview.invalid",
     },
   },
 }

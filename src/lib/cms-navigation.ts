@@ -1,3 +1,4 @@
+import { cmsBrowserBase, cmsToken, verifyCmsSession } from './cms-session';
 import { resolveSurfaceNavigation } from '../shared/surface-navigation.mjs';
 
 const CMS_MOUNT = '/_cms';
@@ -58,17 +59,37 @@ export function initializeCmsDashboard(page: Document, location: Location, sessi
     });
   }
 
-  // This guard is for navigation. The CMS API verifies the Bearer token independently.
-  const token =
-    session.getItem('markchat_admin_token') ||
-    page.cookie
-      .split('; ')
-      .find((row) => row.startsWith('markchat_admin_token='))
-      ?.split('=')[1];
+  const token = cmsToken(session);
+  const login = prefix + '/dashboard/login?redirect=' + encodeURIComponent(location.pathname);
+  const shell = page.querySelector<HTMLElement>('.dashboard-shell');
+  if (shell) {
+    shell.inert = true;
+    shell.hidden = true;
+  }
   if (!token) {
-    location.assign(prefix + '/dashboard/login?redirect=' + encodeURIComponent(location.pathname));
+    location.assign(login);
     return;
   }
+  void verifyCmsSession(cmsBrowserBase(location.pathname), token)
+    .then((valid) => {
+      if (!valid) {
+        session.removeItem('markchat_admin_token');
+        location.assign(login);
+        return;
+      }
+      if (shell) {
+        shell.inert = false;
+        shell.hidden = false;
+      }
+    })
+    .catch(() => {
+      if (shell) {
+        const notice = page.createElement('p');
+        notice.setAttribute('role', 'alert');
+        notice.textContent = 'CMS session verification unavailable. Reload to retry.';
+        shell.before(notice);
+      }
+    });
 
   const nav = page.querySelector<HTMLElement>('[data-cms-surface-switcher]');
   if (!nav) return;

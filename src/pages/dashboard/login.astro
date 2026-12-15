@@ -147,21 +147,28 @@ const bridgeApiUrl = import.meta.env.PUBLIC_BRIDGE_API_URL || 'http://localhost:
 </BaseLayout>
 
 <script>
-  import { cmsMountPrefix, getCmsLoginDestination } from '@/lib/cms-navigation';
+  import { cmsBrowserBase, cmsToken, revokeCmsSession } from '@/lib/cms-session';
+  import { getCmsLoginDestination } from '@/lib/cms-navigation';
 
-  document.addEventListener('DOMContentLoaded', () => {
+  document.addEventListener('DOMContentLoaded', async () => {
     const urlParams = new URLSearchParams(window.location.search);
     const logoutAlert = document.getElementById('logout-alert');
     const errorAlert = document.getElementById('error-alert');
     const errorText = document.getElementById('error-text');
     const form = document.querySelector<HTMLFormElement>('#cms-login-form');
-    const cmsApiBase = cmsMountPrefix(window.location.pathname) || form?.dataset.bridgeApiUrl;
+    const cmsApiBase = cmsBrowserBase(window.location.pathname);
     const passkeyInput = document.querySelector<HTMLInputElement>('#admin-passkey');
     const toggleBtn = document.getElementById('toggle-visibility');
     const submitBtn = document.querySelector<HTMLButtonElement>('#submit-btn');
     const submitBtnText = document.getElementById('submit-btn-text');
 
     if (urlParams.get('logout') === '1') {
+      try {
+        await revokeCmsSession(cmsApiBase, cmsToken(sessionStorage));
+      } catch {
+        showError('Server logout was not confirmed. Reload to retry.');
+        return;
+      }
       sessionStorage.removeItem('markchat_admin_token');
       document.cookie = 'markchat_admin_token=; path=/; max-age=0; SameSite=Strict';
       if (logoutAlert) logoutAlert.style.display = 'flex';
@@ -198,12 +205,15 @@ const bridgeApiUrl = import.meta.env.PUBLIC_BRIDGE_API_URL || 'http://localhost:
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ passkey: entered }),
+            credentials: 'omit',
+            redirect: 'error',
+            signal: AbortSignal.timeout(5000),
           });
 
           if (response.ok) {
             const data = await response.json();
             const token = data.token;
-            if (typeof token !== 'string' || token.length < 16) {
+            if (typeof token !== 'string' || !/^mc_cms_[a-f0-9]{64}$/.test(token)) {
               showError('The CMS authentication service did not return a valid session token.');
               return;
             }

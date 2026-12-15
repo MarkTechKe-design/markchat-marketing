@@ -7,60 +7,6 @@ import Card from '@dashboard-ui/Card.astro';
 import Modal from '@dashboard-ui/Modal.astro';
 import { Icon } from 'astro-icon/components';
 
-// Initial leads for SSR / fallback
-const initialLeads = [
-  {
-    id: 'lead-1',
-    fullName: 'Grace Wambui',
-    email: 'grace@mamambogamart.co.ke',
-    phone: '+254 722 112 233',
-    company: 'Mama Mboga Mart (Nairobi)',
-    monthlyVolume: '5,000 - 15,000 msgs',
-    source: 'Website Markcopilot Widget',
-    message:
-      'Need automated WhatsApp STK checkout for our fresh produce deliveries across Kilimani and Kileleshwa.',
-    createdAt: '2026-11-10T11:20:00Z',
-    status: 'new',
-  },
-  {
-    id: 'lead-2',
-    fullName: 'Dr. John Omondi',
-    email: 'jomondi@coastalpharma.co.ke',
-    phone: '+254 733 445 566',
-    company: 'Coastal Pharma & Clinic (Mombasa)',
-    monthlyVolume: '15,000 - 50,000 msgs',
-    source: 'Demo Request Form',
-    message:
-      'Looking to integrate prescription refill reminders via SMS and appointment bookings via WhatsApp with M-Pesa prepayment.',
-    createdAt: '2026-11-11T09:45:00Z',
-    status: 'qualified',
-  },
-  {
-    id: 'lead-3',
-    fullName: 'Erick Mutua',
-    email: 'erick@riftvalleyspares.com',
-    phone: '+254 710 998 877',
-    company: 'Rift Valley Auto Spares (Nakuru)',
-    monthlyVolume: '1,000 - 5,000 msgs',
-    source: 'Pricing Page CTA',
-    message:
-      'Want to stop fake Till screenshots when sending motor spare parts upcountry via shuttle.',
-    createdAt: '2026-11-11T16:10:00Z',
-    status: 'contacted',
-  },
-  {
-    id: 'lead-4',
-    fullName: 'Stella Chebet',
-    email: 'stella@afrobeautylounge.ke',
-    phone: '+254 720 554 433',
-    company: 'Afro Beauty Lounge (Eldoret)',
-    monthlyVolume: '500 - 1,000 msgs',
-    source: 'Website Markcopilot Widget',
-    message: 'Interested in automatic appointment deposits using Pochi la Biashara sync.',
-    createdAt: '2026-11-12T08:30:00Z',
-    status: 'new',
-  },
-];
 ---
 
 <DashboardLayout
@@ -90,6 +36,7 @@ const initialLeads = [
       description="Direct inquiries from Kenyan retailers, clinics, salons, and e-commerce brands"
       padding="none"
     >
+      <p id="lead-load-status" role="status" class="p-4 text-sm text-text-muted">Loading authenticated inquiries…</p>
       <div class="table-responsive">
         <table class="cms-table w-full">
           <thead>
@@ -102,72 +49,7 @@ const initialLeads = [
               <th class="text-right py-3 px-4">Actions</th>
             </tr>
           </thead>
-          <tbody id="leads-table-body">
-            {
-              initialLeads.map((lead) => (
-                <tr data-id={lead.id} data-lead={JSON.stringify(lead)}>
-                  <td class="py-3 px-4">
-                    <div class="font-medium text-text">{lead.fullName}</div>
-                    <div class="text-xs text-text-muted">{lead.company}</div>
-                  </td>
-                  <td class="py-3 px-4 text-xs">
-                    <div class="font-mono text-text">{lead.phone}</div>
-                    <div class="text-text-muted">{lead.email}</div>
-                  </td>
-                  <td class="py-3 px-4 text-xs font-medium text-primary">{lead.monthlyVolume}</td>
-                  <td class="py-3 px-4 text-xs text-text-muted">
-                    <span class="inline-block bg-surface-hover px-2 py-0.5 rounded border border-border">
-                      {lead.source}
-                    </span>
-                  </td>
-                  <td class="py-3 px-4 text-xs">
-                    <select class="lead-status-select text-xs" data-id={lead.id}>
-                      <option value="new" selected={lead.status === 'new'}>
-                        New
-                      </option>
-                      <option value="contacted" selected={lead.status === 'contacted'}>
-                        Contacted
-                      </option>
-                      <option value="qualified" selected={lead.status === 'qualified'}>
-                        Qualified
-                      </option>
-                      <option value="closed" selected={lead.status === 'closed'}>
-                        Closed
-                      </option>
-                    </select>
-                  </td>
-                  <td class="py-3 px-4 text-right">
-                    <div class="flex items-center justify-end gap-2">
-                      <a
-                        href={`https://wa.me/${lead.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hi ${lead.fullName}, thank you for reaching out to MarkChat! We saw your inquiry regarding ${lead.company}.`)}`}
-                        target="_blank"
-                        class="action-btn text-emerald-400 hover:text-emerald-300"
-                        title="Open WhatsApp Chat"
-                      >
-                        <Icon name="simple-icons:whatsapp" class="w-4 h-4" />
-                      </a>
-                      <button
-                        type="button"
-                        class="action-btn view-lead-btn"
-                        data-id={lead.id}
-                        title="Inspect Details"
-                      >
-                        <Icon name="lucide:eye" class="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        class="action-btn text-error delete-lead-btn"
-                        data-id={lead.id}
-                        title="Delete"
-                      >
-                        <Icon name="lucide:trash-2" class="w-4 h-4" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            }
-          </tbody>
+          <tbody id="leads-table-body"></tbody>
         </table>
       </div>
     </Card>
@@ -215,10 +97,10 @@ const initialLeads = [
       <div slot="footer" class="flex justify-between items-center w-full">
         <a
           id="modal-lead-email-btn"
-          href="mailto:hello@markchat.co.ke"
+          aria-disabled="true"
           class="btn btn-secondary text-xs">Reply via Email</a
         >
-        <a id="modal-lead-whatsapp-btn" href="#" target="_blank" class="btn btn-primary text-xs">
+        <a id="modal-lead-whatsapp-btn" aria-disabled="true" target="_blank" rel="noopener noreferrer" class="btn btn-primary text-xs">
           <Icon name="simple-icons:whatsapp" class="w-3.5 h-3.5 mr-1.5 inline" />
           Chat on WhatsApp
         </a>
@@ -316,114 +198,84 @@ const initialLeads = [
 </style>
 
 <script>
-  import { updateItemStatus, deleteCmsItem } from '@/lib/cms-api';
-
-  function initLeadsAdmin() {
-    // Inspect lead modal
-    document.querySelectorAll('.view-lead-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const row = btn.closest('tr');
-        if (!row) return;
-        const lead = JSON.parse(row.getAttribute('data-lead') || '{}');
-
-        (document.getElementById('modal-lead-name') as HTMLElement).textContent =
-          lead.fullName || 'Lead';
-        (document.getElementById('modal-lead-company') as HTMLElement).textContent =
-          lead.company || '';
-        (document.getElementById('modal-lead-phone') as HTMLElement).textContent = lead.phone || '';
-        (document.getElementById('modal-lead-email') as HTMLElement).textContent = lead.email || '';
-        (document.getElementById('modal-lead-volume') as HTMLElement).textContent =
-          lead.monthlyVolume || 'Standard';
-        (document.getElementById('modal-lead-source') as HTMLElement).textContent =
-          lead.source || 'Website';
-        (document.getElementById('modal-lead-message') as HTMLElement).textContent =
-          lead.message || 'No additional message provided.';
-
-        // Stored URLs are untrusted; rebuild the mailto link from validated fields.
-        const reply = document.getElementById('modal-lead-email-btn') as HTMLAnchorElement | null;
-        const replyEmail = typeof lead.email === 'string' ? lead.email.trim() : '';
-        const replySafe = /^[^\\s@\\r\\n]+@[^\\s@\\r\\n]+\\.[a-z]{2,}$/i.test(replyEmail);
-        if (reply) {
-          if (replySafe) {
-            const name =
-              typeof lead.fullName === 'string'
-                ? lead.fullName.replace(/[\\r\\n]/g, ' ').slice(0, 100)
-                : 'there';
-            const context =
-              typeof lead.interest === 'string' && lead.interest
-                ? lead.interest.replace(/[\r\n]/g, ' ').slice(0, 80)
-                : typeof lead.message === 'string'
-                  ? lead.message.replace(/[\r\n]/g, ' ').slice(0, 80)
-                  : 'your inquiry';
-            const subject = 'Re: MarkChat inquiry - ' + context.slice(0, 70);
-            const body =
-              'Hi ' +
-              name +
-              ',\n\nThank you for contacting MarkChat™ about ' +
-              context +
-              '.\n\nKind regards,\nMarkChat Team';
-            reply.href =
-              'mailto:' +
-              replyEmail +
-              '?subject=' +
-              encodeURIComponent(subject) +
-              '&body=' +
-              encodeURIComponent(body);
-            reply.removeAttribute('aria-disabled');
-          } else {
-            reply.removeAttribute('href');
-            reply.setAttribute('aria-disabled', 'true');
-          }
+  import { cmsBrowserBase, cmsToken, verifyCmsSession } from '@/lib/cms-session';
+  let generation = 0;
+  async function initLeadsAdmin() {
+    const body = document.querySelector<HTMLTableSectionElement>('#leads-table-body');
+    const status = document.getElementById('lead-load-status');
+    if (!body || !status || body.dataset.bound) return;
+    body.dataset.bound = 'true';
+    const run = ++generation;
+    const token = cmsToken(sessionStorage);
+    const base = cmsBrowserBase(location.pathname);
+    const current = () => run === generation && body.isConnected && cmsToken(sessionStorage) === token;
+    const clear = () => {
+      body.replaceChildren();
+      for (const id of ['name','company','phone','email','volume','source','message']) {
+        const el = document.getElementById('modal-lead-'+id);
+        if (el) el.textContent = '';
+      }
+      for (const id of ['modal-lead-email-btn','modal-lead-whatsapp-btn']) {
+        const el = document.getElementById(id);
+        el?.removeAttribute('href');
+        el?.setAttribute('aria-disabled','true');
+      }
+      window.closeModal?.('lead-modal');
+    };
+    const expire = () => {
+      clear();
+      if (cmsToken(sessionStorage) === token) sessionStorage.removeItem('markchat_admin_token');
+      location.replace('/dashboard/login/');
+    };
+    const text = (value: unknown) => typeof value === 'string' ? value : '';
+    const link = (id: string, href: string) => {
+      const el = document.getElementById(id);
+      if (href) { el?.setAttribute('href',href); el?.removeAttribute('aria-disabled'); }
+      else { el?.removeAttribute('href'); el?.setAttribute('aria-disabled','true'); }
+    };
+    try {
+      if (!token || !await verifyCmsSession(base,token)) { expire(); return; }
+      const response = await fetch(base+'/api/admin/cms/leads',{headers:{Authorization:'Bearer '+token},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(5000)});
+      if (!current()) return;
+      if ([401,403].includes(response.status)) { expire(); return; }
+      if (!response.ok) throw Error('Lead retrieval failed');
+      const rows: unknown = await response.json();
+      if (!current()) return;
+      if (!Array.isArray(rows) || rows.some(row=>!row || typeof row!=='object' || typeof row.id!=='string')) throw Error('Invalid lead records');
+      body.replaceChildren();
+      for (const row of rows as Record<string,unknown>[]) {
+        const tr = document.createElement('tr');
+        tr.dataset.id = text(row.id);
+        for (const value of [text(row.fullName)+' — '+text(row.company),text(row.phone)+' / '+text(row.email),text(row.monthlyVolume),text(row.source),text(row.status)]) {
+          const td = document.createElement('td'); td.className='py-3 px-4 text-xs text-text break-words'; td.textContent=value; tr.append(td);
         }
-
-        const cleanPhone = (lead.phone || '').replace(/[^0-9]/g, '');
-        const waLink = document.getElementById('modal-lead-whatsapp-btn') as HTMLAnchorElement;
-        if (waLink) {
-          waLink.href = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(`Hi ${lead.fullName}, thank you for contacting MarkChat! We are reaching out regarding your inquiry.`)}`;
-        }
-
-        window.openModal?.('lead-modal');
-      });
-    });
-
-    // Quick status change
-    document.querySelectorAll('.lead-status-select').forEach((sel) => {
-      sel.addEventListener('change', async (e) => {
-        const id = sel.getAttribute('data-id');
-        const status = (e.target as HTMLSelectElement).value as
-          'new' | 'contacted' | 'qualified' | 'closed';
-        if (id) {
-          await updateItemStatus('leads', id, status);
-          if (window.showToast) {
-            window.showToast({
-              message: `Lead status updated to ${status}`,
-              variant: 'success',
-              duration: 2500,
-            });
-          }
-        }
-      });
-    });
-
-    // Delete lead
-    document.querySelectorAll('.delete-lead-btn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-id');
-        if (id && confirm('Are you sure you want to delete this lead?')) {
-          await deleteCmsItem('leads', id);
-          btn.closest('tr')?.remove();
-          if (window.showToast) {
-            window.showToast({
-              message: 'Lead record removed',
-              variant: 'success',
-              duration: 2500,
-            });
-          }
-        }
-      });
-    });
+        const td = document.createElement('td'); td.className='py-3 px-4 text-right';
+        const inspect = document.createElement('button'); inspect.type='button'; inspect.className='btn btn-secondary text-xs'; inspect.textContent='Inspect details';
+        inspect.addEventListener('click',async()=>{
+          try {
+            if (!current()) return;
+            if (!await verifyCmsSession(base,token)) { expire(); return; }
+            if (!current()) return;
+            for(const [key,value] of Object.entries({name:row.fullName,company:row.company,phone:row.phone,email:row.email,volume:row.monthlyVolume,source:row.source,message:row.message})) {
+              const el=document.getElementById('modal-lead-'+key); if(el)el.textContent=text(value);
+            }
+            const email=text(row.email), phone=text(row.phone).replace(/[ -]/g,'');
+            link('modal-lead-email-btn',/^[a-zA-Z0-9.!#$&'*+/=^_{|}~-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email)?'mailto:'+email+'?subject='+encodeURIComponent('Re: MarkChat inquiry'):'');
+            link('modal-lead-whatsapp-btn',/^\+254[17]\d{8}$/.test(phone)?'https://wa.me/'+phone.slice(1):'');
+            window.openModal?.('lead-modal');
+          } catch { clear(); status.textContent='Unable to verify access. Reload to retry.'; }
+        });
+        td.append(inspect); tr.append(td); body.append(tr);
+      }
+      status.textContent=rows.length ? 'Latest '+rows.length+' authenticated inquiries. Status and deletion are read-only.' : 'No inquiries have been saved yet.';
+      const timer=window.setInterval(async()=>{
+        if(!current()){window.clearInterval(timer);clear();return;}
+        try{if(!await verifyCmsSession(base,token)){window.clearInterval(timer);expire();}}
+        catch{window.clearInterval(timer);clear();status.textContent='Session verification unavailable. Reload to retry.';}
+      },15000);
+      window.addEventListener('pagehide',()=>{window.clearInterval(timer);clear();},{once:true});
+    } catch { if(current()){clear();status.textContent='Unable to retrieve authenticated inquiries. Reload to retry.';} }
   }
-
-  document.addEventListener('DOMContentLoaded', initLeadsAdmin);
-  document.addEventListener('astro:page-load', initLeadsAdmin);
+  void initLeadsAdmin();
+  document.addEventListener('astro:page-load',initLeadsAdmin);
 </script>
