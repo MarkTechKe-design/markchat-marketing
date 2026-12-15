@@ -25,3 +25,13 @@ Milestone A remains active, not closed. Existing Phase 8 acceptance is frozen. N
 ## Next consolidated action
 
 Assess specific Marketing ↔ Control Plane ↔ Core contracts, identify a demonstrable integration defect before implementing another change, then run only related targeted acceptance. Final owner approval is required before any coordinated Phase 9 merge.
+
+## Incremental A/B implementation — 2026-12-15
+
+- CP `4733b9c331eb25dbf23ce73201abcc37e19c211b`: acceptance configuration and ownership assertions.
+- CP `435a3e003b7c0a682d97fed82a702844e5f634d5`: guard unit tests.
+- CP `428d0d38dd2fca84fe8487793681fcf4dbf1819b`: reuse subscription lifecycle policy in agent, inbox and feature entitlement checks.
+- CP `ca5d6b8ea268eb073fafc68b4d1b83d0b28d0791`: targeted lifecycle unit tests.
+- CP `d5ebd162d3d6b535a9b9e971b16d178861f3dc18`: disposable Docker topology assertions; not a launcher or proof of runtime isolation.
+
+All new tests await execution. No new runtime acceptance claimed. Existing Marketing 17/17 evidence remains unchanged. A remains open: disposable runtime creation, guard integration, browser journey, recovery, sanitized evidence and cleanup remain outstanding. B independent source work started; customer mutation endpoints and UI not yet implemented. Proration, credits, cancellation effective dates, renewal and annual transition policies remain undecided; no new financial rules introduced. No production deployment, upstream Core changes, SMS reconnection or merge.
