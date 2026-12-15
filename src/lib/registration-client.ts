@@ -31,6 +31,10 @@ export async function registrationRequest(
   const response = await fetcher(apiUrl.replace(/\/$/, '') + path, {
     ...init,
     cache: 'no-store',
+    // A 307/308 from an API endpoint could forward registration credentials,
+    // OTP proofs or billing authorization to another origin. Fail closed.
+    // This transport is JSON API-only; OAuth navigation uses separate routes.
+    redirect: 'error',
     headers: { Accept: 'application/json', ...init.headers },
     signal,
   });
