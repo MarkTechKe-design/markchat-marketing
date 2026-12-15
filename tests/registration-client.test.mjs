@@ -8,6 +8,7 @@ import {
   obtainRegistrationSession,
   registrationPaymentRequired,
   registrationPasswordError,
+  registrationRequest,
   startRegistrationCheckout,
   readRegistrationResume,
   saveRegistrationResume,
@@ -29,6 +30,44 @@ const storage = () => {
     removeItem: (key) => values.delete(key),
   };
 };
+
+test('sensitive registration transport rejects redirects even when caller requests follow', async () => {
+  let calls = 0;
+  const result = await registrationRequest(
+    'https://cp.example',
+    '/api/v1/registration/reg-1/session',
+    {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { Authorization: 'Bearer opaque-capability' },
+    },
+    async (url, init) => {
+      calls++;
+      assert.equal(url, 'https://cp.example/api/v1/registration/reg-1/session');
+      assert.equal(init.redirect, 'error');
+      assert.equal(init.cache, 'no-store');
+      assert.equal(init.headers.Authorization, 'Bearer opaque-capability');
+      return envelope({ token: 'verified-session' });
+    }
+  );
+  assert.deepEqual(result, { token: 'verified-session' });
+  assert.equal(calls, 1);
+});
+
+test('redirect or network failure cannot authorize a registration session', async () => {
+  await assert.rejects(
+    registrationRequest(
+      'https://cp.example',
+      '/api/v1/registration/otp/verify',
+      { method: 'POST', body: JSON.stringify({ code: '123456' }) },
+      async (_url, init) => {
+        assert.equal(init.redirect, 'error');
+        throw new TypeError('redirect mode is set to error');
+      }
+    ),
+    /redirect mode is set to error/
+  );
+});
 
 test('live registration settings preserve the configured trial and explicit zero', async () => {
   for (const hours of [720, 72, 1, 0]) {
