@@ -1,0 +1,27 @@
+# MarkChat Phase 9 — Milestone A implementation ledger
+
+Date: 2026-12-15. Branch: `feat/phase9-integration-foundations`. This branch is not authorized for merging.
+
+## Authoritative source baseline
+
+- Control Plane main: `156989fc38aa3a52132add6d4adc45b68c56c613` (tree `70909bc5f3959c13ef17cde279a7314ea041613e`).
+- Marketing main: `f9ed831f0e7434e5d448daafe1fa0a9f4127f430` (tree `705a693b670663bc82723e6fce9af27abd2f5ccf`).
+- Isolated Mac worktrees exist, with the original Control Plane `deploy/scripts/apply-core-branding.rb` modification preserved.
+
+## Security fix and focused acceptance
+
+- `e7abdfcd9aa1d8fea30ae55c52b08dd1c5a73673`: `src/lib/registration-client.ts` explicitly uses `redirect: 'error'` for sensitive JSON API requests, overriding any caller-supplied redirect mode. OAuth browser navigation is separate.
+- `92479f3fa2c52c8d997f1022adb70d44ed8e668e`: `tests/registration-client.test.mjs` adds redirect-mode override and rejection tests.
+- Owner terminal evidence: isolated Phase 9 Marketing worktree fast-forwarded to `92479f3fa2c52c8d997f1022adb70d44ed8e668e`, with clean status. Targeted `node --test tests/registration-client.test.mjs` in `node:24.18.0-alpine` using read-only mount/container, `--network none`, `--cap-drop ALL`, and `no-new-privileges`: **17 passed, 0 failed, 0 skipped, 0 cancelled**. No service restart, dependency installation, full regression run or production operation.
+
+## Integration assessment (presence ≠ accepted live integration)
+
+Released Control Plane contains OTP, Google OAuth, registration capability, saga provisioning, Core adapter, Core SSO, tenant membership/ingress checks, entitlement synchronization and billing handoff implementation. Marketing contains registration form/client, customer session, workspace readiness presentation and billing handoff. Previously accepted local evidence exists. Whether a real deployed email sender, live Chatwoot provisioned-user access, external providers and complete customer lifecycle function is separately unverified and must not be represented as operational.
+
+## Current status and scope boundaries
+
+Milestone A remains active, not closed. Existing Phase 8 acceptance is frozen. No Phase 9 PR or merge yet. No Core upstream edits, SMS Reseller reconnection, live transactions, new cloud deployment, secrets, customer data or infrastructure purchase. Preserve staging dependency exception expiry 2027-01-14T00:00:00Z or sooner on changed exposure/commercial access. Merchant Payments and In-Chat M-Pesa remain after Phase 11.
+
+## Next consolidated action
+
+Assess specific Marketing ↔ Control Plane ↔ Core contracts, identify a demonstrable integration defect before implementing another change, then run only related targeted acceptance. Final owner approval is required before any coordinated Phase 9 merge.
