@@ -860,11 +860,21 @@ const plans = [
       current.subscription.billingCycle===cycle && rank.indexOf(current.subscription.planId)>=0 &&
       rank.indexOf(planId)>rank.indexOf(current.subscription.planId);
   }
+  function isEligibleDowngrade(current: BillingOverview, planId: string, cycle: string) {
+    const rank=['starter','growth','scale'];
+    return current.capabilities.canScheduleDowngrade===true && current.subscription?.status==='active' &&
+      current.subscription.billingCycle===cycle && rank.indexOf(planId)>=0 &&
+      rank.indexOf(planId)<rank.indexOf(current.subscription.planId);
+  }
+  function isDowngradeRenewal(current: BillingOverview, planId: string, cycle: string) {
+    const schedule=current.subscription?.downgrade;
+    return schedule?.status==='awaiting_renewal' && schedule.planId===planId && schedule.cycle===cycle;
+  }
   function renderSummary() {
     const card = selected('paymentMethod') === 'card';
     document.getElementById('mpesa-phone-field')?.classList.toggle('hidden', card);
     phoneInput.disabled = card;
-    phoneInput.required = !card;
+    phoneInput.required = !card && !(overview && isEligibleDowngrade(overview,selected('planSelect'),selected('billingCycle')));
     if (!catalog || !overview) return;
     const cycle = selected('billingCycle') as BillingCycle;
     const quote = billingQuote(catalog, selected('planSelect'), cycle, overview.capabilities);
@@ -897,10 +907,13 @@ const plans = [
     setText('summary-cycle', cycle === 'annual' ? 'Annual · 12 months' : 'Monthly');
     setText('summary-method', card ? 'Card' : 'M-Pesa');
     const upgrade = isEligibleUpgrade(overview,quote.id,cycle);
-    setText('summary-amount', upgrade ? 'Quote on review' : formatKes(quote.amountKesCents));
+    const downgrade = isEligibleDowngrade(overview,quote.id,cycle);
+    const downgradeRenewal=isDowngradeRenewal(overview,quote.id,cycle);
+    const blockedSchedule=!!overview.subscription?.downgrade && !downgradeRenewal;
+    setText('summary-amount', upgrade ? 'Quote on review' : downgrade ? 'No payment now' : formatKes(quote.amountKesCents));
     setText(
       'summary-amount-label',
-      pendingCheckout ? 'Selected quote · not charged' : upgrade ? 'Prorated upgrade total' : cycle === 'annual' && overview.subscription?.status === 'active' && overview.subscription.billingCycle === 'monthly' ? 'Annual price before verified credit' : 'Total due now'
+      pendingCheckout ? 'Selected quote · not charged' : upgrade ? 'Prorated upgrade total' : downgrade ? 'Scheduled change' : cycle === 'annual' && overview.subscription?.status === 'active' && overview.subscription.billingCycle === 'monthly' ? 'Annual price before verified credit' : 'Total due now'
     );
     setText(
       'summary-charge-note',
@@ -924,18 +937,18 @@ const plans = [
       .getElementById('summary-approval-note')
       ?.classList.toggle(
         'hidden',
-        overview.capabilities.canChangePlan !== false || quote.id === overview.subscription?.planId || upgrade
+        overview.capabilities.canChangePlan !== false || quote.id === overview.subscription?.planId || upgrade || downgrade || downgradeRenewal
       );
     const approvalRequired =
       !!overview.subscription &&
       overview.capabilities.canChangePlan !== true &&
-      quote.id !== overview.subscription.planId && !upgrade;
+      quote.id !== overview.subscription.planId && !upgrade && !downgrade && !downgradeRenewal;
     checkoutBtn.type = pendingCheckout ? 'button' : 'submit';
     checkoutBtn.disabled =
       submitting ||
       cancelling ||
       refreshRequired ||
-      (!pendingCheckout && (overview.capabilities.canCheckout === false || approvalRequired));
+      (!pendingCheckout && (overview.capabilities.canCheckout === false || approvalRequired || blockedSchedule));
     if (!submitting && !cancelling)
       setText(
         'btn-label',
@@ -945,9 +958,9 @@ const plans = [
             ? 'View existing payment status'
             : overview.capabilities.canCheckout === false
               ? 'Contact support to restore billing'
-              : approvalRequired
+              : blockedSchedule ? 'Downgrade scheduled' : approvalRequired
                 ? 'Plan change requires approval'
-                : upgrade ? 'Review prorated upgrade' : `Pay ${formatKes(quote.amountKesCents)} with ${card ? 'card' : 'M-Pesa'}`
+                : downgrade ? 'Schedule downgrade' : upgrade ? 'Review prorated upgrade' : `Pay ${formatKes(quote.amountKesCents)} with ${card ? 'card' : 'M-Pesa'}`
       );
   }
 
@@ -1173,6 +1186,12 @@ const plans = [
       if (scheduled && Number.isFinite(Date.parse(scheduled))) {
         setText('billing-cancellation-status', 'Cancellation scheduled for ' + new Date(scheduled).toLocaleDateString('en-KE') +
           '. Your paid access remains available until then. No further payment will be initiated automatically.');
+      } else if (current.subscription?.downgrade) {
+        const downgrade = current.subscription.downgrade;
+        if(downgrade.status==='awaiting_renewal' && catalog.plans.some(p=>p.id===downgrade.planId)) {
+          selectInput('planSelect',downgrade.planId); selectInput('billingCycle',downgrade.cycle);
+        }
+        setText('billing-cancellation-status', downgrade.status==='awaiting_renewal' ? 'Downgrade renewal awaits verified workspace usage and payment. Contact support if your usage exceeds the selected limits.' : 'Downgrade scheduled to '+downgrade.planId+' at '+new Date(downgrade.effectiveAt).toLocaleDateString('en-KE')+'. Your current paid access is unchanged.');
       } else if (current.capabilities.canScheduleCancellation === true && !pendingCheckout) {
         cancellationButton.classList.remove('hidden');
         cancellationButton.disabled = false;
@@ -1464,10 +1483,27 @@ const plans = [
       (currentOverview.capabilities.canCheckout === false ||
         (currentOverview.subscription &&
           currentOverview.capabilities.canChangePlan !== true &&
-          selected('planSelect') !== currentOverview.subscription.planId && !isEligibleUpgrade(currentOverview, selected('planSelect'), selected('billingCycle'))))
+          selected('planSelect') !== currentOverview.subscription.planId && !isEligibleUpgrade(currentOverview, selected('planSelect'), selected('billingCycle')) && !isEligibleDowngrade(currentOverview, selected('planSelect'), selected('billingCycle')) && !isDowngradeRenewal(currentOverview,selected('planSelect'),selected('billingCycle'))))
     )
       return;
     document.getElementById('billing-error-box')?.classList.add('hidden');
+    if(!existingCheckout && isEligibleDowngrade(currentOverview,selected('planSelect'),selected('billingCycle'))){
+      const plan=currentCatalog.plans.find(p=>p.id===selected('planSelect'));
+      if(!plan?.commercialRevisionId)return;
+      if(!window.confirm('Schedule this downgrade for the end of your paid period? No payment is made now. Access will be withdrawn at the boundary until usage is verified and the target renewal is paid.'))return;
+      submitting=true;
+      checkoutBtn.disabled=true;
+      try {
+        await registrationRequest(apiUrl,'/api/v1/billing/subscription/downgrade-at-renewal',{
+          method:'POST',headers:{Authorization:`Bearer ${currentToken}`,'Content-Type':'application/json'},
+          body:JSON.stringify({planId:plan.id,commercialRevisionId:plan.commercialRevisionId,confirm:true})
+        });
+        if(token===currentToken&&overview===currentOverview)await initialize();
+      }catch(error){if(token===currentToken&&overview===currentOverview){handleError(error);refreshRequired=true;}}
+      finally{submitting=false;renderSummary();}
+      return;
+    }
+    if(!existingCheckout && currentOverview.subscription?.downgrade && !isDowngradeRenewal(currentOverview,selected('planSelect'),selected('billingCycle')))return;
     let requestKey: string | null = null;
     let newRequestKey = false;
     let navigating = false;

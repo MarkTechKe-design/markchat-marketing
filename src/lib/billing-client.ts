@@ -95,6 +95,7 @@ export type BillingOverview = {
     paymentMethod?: 'mpesa' | 'card' | null;
     currentPeriodEnd: string | null;
     cancellationScheduledFor?: string | null;
+    downgrade?: {planId:string;effectiveAt:string;cycle:string;status:string;usageStatus?:string} | null;
   } | null;
   plan: { id: string; name: string } | null;
   entitlements: {
@@ -103,7 +104,7 @@ export type BillingOverview = {
     workspaceProvisioningStatus?: string;
     trialInfo: unknown;
   };
-  capabilities: BillingCapabilities & { canChangePlan?: boolean; canUpgrade?: boolean; canCheckout?: boolean; canScheduleCancellation?: boolean };
+  capabilities: BillingCapabilities & { canChangePlan?: boolean; canUpgrade?: boolean; canScheduleDowngrade?: boolean; canCheckout?: boolean; canScheduleCancellation?: boolean };
 };
 
 export async function fetchBillingSubscription(
