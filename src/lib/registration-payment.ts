@@ -25,6 +25,7 @@ type PaymentOptions = {
   fetcher?: typeof fetch;
   allowRetry?: boolean;
   phone?: string;
+  reviewSubscription?: () => Promise<{ commercialRevisionId: string; amountKesCents: number }>;
 };
 type Payment = {
   provider?: 'daraja' | 'paystack';
@@ -286,6 +287,7 @@ export async function prepareRegistrationPayment(
     return progress;
   // Validate only a new attempt. Recovery ignores changed phone input and cannot charge again.
   const phone = registrationCheckoutPhone(options.phone);
+  const reviewed = purpose === "subscription" && options.reviewSubscription ? await options.reviewSubscription() : undefined;
   if (!storage)
     throw new RegistrationError('Enable browser session storage before continuing to payment.');
   const previousReference = 'payment' in progress ? progress.payment?.reference || null : null;
@@ -314,7 +316,8 @@ export async function prepareRegistrationPayment(
     registration,
     purpose,
     options.fetcher,
-    phone
+    phone,
+    reviewed
   );
   savePendingRegistrationPayment(
     {

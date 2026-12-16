@@ -95,6 +95,7 @@ export type BillingOverview = {
     paymentMethod?: 'mpesa' | 'card' | null;
     currentPeriodEnd: string | null;
     cancellationScheduledFor?: string | null;
+    renewalReminder?: {dueAt:string} | null;
     downgrade?: {planId:string;effectiveAt:string;cycle:string;status:string;usageStatus?:string} | null;
   } | null;
   plan: { id: string; name: string } | null;

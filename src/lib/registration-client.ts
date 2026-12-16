@@ -474,7 +474,8 @@ export async function startRegistrationCheckout(
   registration: { registrationId: string; verificationToken?: string },
   purpose: RegistrationPaymentPurpose,
   fetcher: Fetcher = fetch,
-  phone?: string
+  phone?: string,
+  reviewed?: { commercialRevisionId: string; amountKesCents: number }
 ): Promise<RegistrationCheckout> {
   if (!registration.verificationToken)
     throw new RegistrationError(
@@ -494,12 +495,15 @@ export async function startRegistrationCheckout(
       },
       body: JSON.stringify({
         paymentMethod: 'mpesa',
+        ...(purpose === 'subscription' && reviewed ? { commercialRevisionId: reviewed.commercialRevisionId } : {}),
         ...(normalizedPhone ? { phone: normalizedPhone } : {}),
       }),
     },
     fetcher
   );
   const checkout = (data.checkout || data) as JsonRecord;
+  if (reviewed && purpose === 'subscription' && checkout.amountKesCents !== reviewed.amountKesCents)
+    throw new RegistrationError('The payment amount did not match your reviewed quote. Do not pay again; recover the original attempt.');
   if (checkout.provider === 'daraja')
     return { ...parseDarajaPayment(checkout, { purpose }), authorizationUrl: null };
   if (

@@ -459,3 +459,13 @@ test('initialization and recovery accept only canonical Paystack hosted checkout
     );
   }
 });
+
+test('review cancellation cannot persist a payment marker or call the provider', async () => {
+  const store=storage();
+  await assert.rejects(prepareRegistrationPayment(apiUrl,registration,purpose,{
+    storage:store,
+    fetcher:async (_url,init)=>{assert.notEqual(init.method,'POST');return envelope(null);},
+    reviewSubscription:async()=>{throw new Error('Review cancelled');},
+  }),/Review cancelled/);
+  assert.equal(store.getItem('markchat_registration_checkout_intent'),null);
+});

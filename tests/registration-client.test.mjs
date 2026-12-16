@@ -426,3 +426,14 @@ test('the signup password validator matches the Control Plane character and leng
     assert.equal(registrationPasswordError(password), null);
   }
 });
+
+test('registration payment binds the reviewed commercial revision and rejects an altered amount', async () => {
+  const input = { registrationId: 'reg-1', verificationToken: 'proof' };
+  const reviewed = { commercialRevisionId: '42', amountKesCents: 175000 };
+  const fetcher = amount => async (_url, init) => {
+    assert.deepEqual(JSON.parse(init.body), { paymentMethod: 'mpesa', commercialRevisionId: '42' });
+    return envelope({reference:'reference-123', authorizationUrl:'https://checkout.paystack.com/example',currency:'KES',amountKesCents:amount});
+  };
+  assert.equal((await startRegistrationCheckout('https://cp.example',input,'subscription',fetcher(175000),undefined,reviewed)).amountKesCents,175000);
+  await assert.rejects(startRegistrationCheckout('https://cp.example',input,'subscription',fetcher(190000),undefined,reviewed), /reviewed quote/);
+});

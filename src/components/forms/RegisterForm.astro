@@ -477,10 +477,10 @@ const controlPlaneUrl =
           >
             <div class="flex items-center justify-between">
               <span class="font-medium text-xs text-text">Starter</span>
-              <span class="text-[10px] text-text-muted">3 Agents</span>
+              <span class="text-[10px] text-text-muted"><span data-catalog-agents>Checking…</span></span>
             </div>
-            <div class="mt-1 font-semibold text-sm text-text tabular-nums">KES 1,500/mo</div>
-            <div class="text-[10px] text-text-muted mt-0.5">2 Inboxes</div>
+            <div class="mt-1 font-semibold text-sm text-text tabular-nums"><span data-catalog-price>Checking price…</span></div>
+            <div class="text-[10px] text-text-muted mt-0.5"><span data-catalog-inboxes></span></div>
           </div>
 
           <!-- Growth Plan -->
@@ -499,7 +499,7 @@ const controlPlaneUrl =
                 >Trial</span
               >
             </div>
-            <div class="mt-1 font-bold text-sm text-text tabular-nums">KES 3,500/mo</div>
+            <div class="mt-1 font-bold text-sm text-text tabular-nums"><span data-catalog-price>Checking price…</span></div>
             <div class="text-[10px] text-text-muted mt-0.5" id="registration-trial-label">
               Checking trial availability...
             </div>
@@ -515,10 +515,10 @@ const controlPlaneUrl =
           >
             <div class="flex items-center justify-between">
               <span class="font-medium text-xs text-text">Scale</span>
-              <span class="text-[10px] text-text-muted">25 Agents</span>
+              <span class="text-[10px] text-text-muted"><span data-catalog-agents>Checking…</span></span>
             </div>
-            <div class="mt-1 font-semibold text-sm text-text tabular-nums">KES 5,000/mo</div>
-            <div class="text-[10px] text-text-muted mt-0.5">Unlimited Inboxes</div>
+            <div class="mt-1 font-semibold text-sm text-text tabular-nums"><span data-catalog-price>Checking price…</span></div>
+            <div class="text-[10px] text-text-muted mt-0.5"><span data-catalog-inboxes></span></div>
           </div>
         </div>
       </div>
@@ -733,7 +733,7 @@ const controlPlaneUrl =
     pollDarajaPayment,
     type DarajaPayment,
   } from '@/lib/daraja-checkout';
-  import { formatKes } from '@/lib/billing-state';
+  import { formatKes, parseBillingCatalog, type BillingCatalog } from '@/lib/billing-state';
 
   const form = document.getElementById('register-form') as HTMLFormElement;
   const step1Container = document.getElementById('step-1-container');
@@ -818,6 +818,7 @@ const controlPlaneUrl =
     });
   }
   let registrationOptions: RegistrationOptions | null = null;
+  let registrationCatalog: BillingCatalog | null = null;
   let currentRegistration: RegistrationResume | null = readRegistrationResume();
   let submitting = false;
   let otpAction: 'send' | 'verify' | null = null;
@@ -874,6 +875,7 @@ const controlPlaneUrl =
   function selectPlan(planId: string) {
     if (submitting) return;
     if (google) planId = google.plan;
+    if(registrationCatalog && !registrationCatalog.plans.some(p=>p.id===planId))return;
     if (planInput) planInput.value = planId;
     planCards.forEach((c) => {
       const isSelected = c.getAttribute('data-plan') === planId;
@@ -1021,7 +1023,18 @@ const controlPlaneUrl =
   async function loadRegistrationOptions() {
     retryOptionsButton.disabled = true;
     try {
-      registrationOptions = await fetchRegistrationOptions(apiUrl);
+      const [options, pricing] = await Promise.all([fetchRegistrationOptions(apiUrl), registrationRequest(apiUrl, '/api/v1/billing/plans')]);
+      registrationCatalog = parseBillingCatalog(pricing);
+      if(!registrationCatalog.plans.every(p=>p.commercialRevisionId))throw new RegistrationError('Current registration pricing could not be verified.');
+      for(const card of planCards){
+        const plan=registrationCatalog.plans.find(p=>p.id===card.getAttribute('data-plan'));
+        card.setAttribute('aria-disabled', String(!plan));
+        const set=(selector:string,value:string)=>{const node=card.querySelector(selector);if(node)node.textContent=value;};
+        set('[data-catalog-price]',plan?formatKes(plan.priceKesCents)+'/mo':'Unavailable');
+        set('[data-catalog-agents]',plan?plan.maxAgents+' agents':'');
+        set('[data-catalog-inboxes]',plan?(plan.maxInboxes===null?'Unlimited inboxes':plan.maxInboxes+' inboxes'):'');
+      }
+      registrationOptions = options;
       const duration = formatTrialDuration(registrationOptions.trialHours);
       const trialLabel = document.getElementById('registration-trial-label');
       if (trialLabel)
@@ -1044,6 +1057,8 @@ const controlPlaneUrl =
       retryOptionsButton.classList.add('hidden');
     } catch (error) {
       registrationOptions = null;
+      registrationCatalog = null;
+      planCards.forEach(card=>{card.setAttribute('aria-disabled','true');const price=card.querySelector('[data-catalog-price]');if(price)price.textContent='Pricing unavailable';});
       if (policyText)
         policyText.textContent =
           error instanceof Error
@@ -1452,6 +1467,8 @@ const controlPlaneUrl =
       const email = emailInput.value.trim().toLowerCase();
       const password = passwordInput.value;
       const planId = planInput.value || 'growth';
+      const plan=registrationCatalog?.plans.find(p=>p.id===planId);
+      if(!plan?.commercialRevisionId){showFormError('The selected plan is unavailable. Review current pricing before registering.');return;}
       const redirectTarget =
         '/billing?plan=' + encodeURIComponent(planId) + '&interval=' + interval;
       const payload = {
@@ -1564,6 +1581,15 @@ const controlPlaneUrl =
           : 'Preparing your subscription checkout...';
     const progress = await prepareRegistrationPayment(apiUrl, registration, purpose, {
       allowRetry,
+      reviewSubscription: async()=>{
+        const catalog=parseBillingCatalog(await registrationRequest(apiUrl,'/api/v1/billing/plans'));
+        const planId=new URLSearchParams(registration.redirectTarget.split('?')[1]).get('plan');
+        const plan=catalog.plans.find(p=>p.id===planId);
+        if(!plan?.commercialRevisionId)throw new RegistrationError('The registration plan is unavailable. Contact support before paying.');
+        if(!window.confirm('Confirm '+plan.name+' monthly subscription: '+formatKes(plan.priceKesCents)+'. Continue to payment?'))
+          throw new RegistrationError('Payment was not started. You may review and retry when ready.');
+        return {commercialRevisionId:plan.commercialRevisionId,amountKesCents:plan.priceKesCents};
+      },
       // The helper validates a new payment's number after checking for an existing attempt.
       phone:
         (document.getElementById('registerPhone') as HTMLInputElement).value.trim() || undefined,
