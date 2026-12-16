@@ -52,3 +52,22 @@ CP bf0abbdc664a60c176809a2d211d6b9aec21ae4c adds authenticated revision history;
 
 ## Connected dashboard and reservation integrity increment
 CP 2097901e99f4f6a08495d926f243d6f683c6c620 connects the existing Plans view to authenticated revision history and server-side price preview, with publication explicitly unavailable. CP c1d6992f539bc0fd1060b1ef78da74aaf8dba1a3 moves registration plan price resolution into the tenant payment reservation transaction and uses the durable payment amount for Paystack initialization and the checkout response. CP aff1df51375e3ac3dc5f0a66c6d2364f966aff16 adds PostgreSQL regression coverage for catalog changes and provider amount consistency. Tests are committed but not executed. This is not yet revision-aware checkout or publication authorization. Historical entitlement snapshots, catalog integration, campaigns, customer transitions, and disposable onboarding acceptance remain open. No migrations, live payments, production deployment, upstream Chatwoot modifications, SMS reconnection or merge.
+
+
+## 2026-12-16 — commercial and lifecycle implementation acceptance
+
+Control Plane application candidate: `5ca9b213575468b665a7795eeda35499e91eed8c`, tree `fb9a199b16ef569a4e1f4da092a66f515cce3ea0`.
+Marketing application candidate: `89fb18fa9b43514cfcc900ec083192cd13e65345`, tree `5d720d225b95d62a095bb2f59b929233abe32e66`.
+
+- CP `9deb48a566dac26bc27e995e5954619cb9c8586f`: verified annual conversion credit reservation, exact transactional consumption and conservation constraints. No free wallet, cross-tenant credit, automatic refund or replay.
+- CP `1fd3e425f366aa700c0827a2b37c0edd86333caa`: reviewed immediate pricing publication, authenticated same-origin Super Admin, immutable revisions, audited database transaction, disabled by default.
+- CP `59d2353f98c3bb304995836ec13d367f0b26f9951`: revision assertion before provider contact, exact retry recovery and annual access beginning at verified settlement.
+- CP `185e07b1730276a3bcee0d3147f3af9c930ef3f1`: scheduled UTC pricing, cross-tier availability protection, effective boundary and migration chain.
+- CP `5911b181931b173007cf441ef1530fd9bfcde543`: end-of-paid-period cancellation, live tenant-admin checks, pending-payment fence, audit, Core sync withdrawal and later verified renewal.
+- CP `5ca9b213575468b665a7795eeda35499e91eed8c`: legacy fixture alignment with existing stricter identity and access enforcement, not weaker production behavior.
+- Marketing `e3256b95ba4aaaa3f3f28ba51d6c12e6f26f9951`: authoritative public pricing and version-bound billing, per-tier discounts, unavailable plan isolation and historical credit conservation validation.
+- Marketing `89fb18fa9b43514cfcc900ec083192cd13e65345`: paid-period cancellation UI and ambiguous response recovery.
+
+Evidence: isolated local PostgreSQL and Redis with Node 24.24.0, existing dependencies, and reconstructed application/deploy/scripts/tests/package tree checked against all 378 remote Git blob IDs (no mismatches). Control Plane npm test: **805 total, 784 passed, zero failed, 21 skipped**. Separately, native Nginx ingress fixture suite **18/18** and native Ruby fixture suite **11/11**, including all three Ruby skips. Neither fixture is a deployed or disposable real Chatwoot instance. Marketing billing-state tests **19/19**, targeted TypeScript strict checking and Astro template parser succeeded; the exact Astro 7.4.14 package-lock install is blocked offline with ENOTCACHED (zwitch 2.0.4 tarball unavailable). No full Marketing build/browser acceptance. CP hosted push workflow reported startup_failure; no equivalent Marketing push workflow run was returned. These do not constitute pinned release-runtime CI.
+
+Outstanding: promotion definition/eligibility/reservation and atomic redemption integration, same-cycle transactional upgrades, scheduled downgrades with authoritative usage revalidation, idempotent renewal reminders, registration price-display/revision parity, actual disposable Core onboarding and channel/role/feature verification, exact Marketing build and browser journey, coordinated release acceptance and explicit merge approval. Publication capability remains disabled by default, and no real pricing publication, live payment, production migration, deployment, upstream Chatwoot edit, SMS Reseller connection or merge occurred. The source candidate is not Phase 9 closure.
