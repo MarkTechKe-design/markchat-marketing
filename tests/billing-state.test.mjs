@@ -7,6 +7,7 @@ import {
   normalizeKenyanPhone,
   billingCheckoutPayload,
   validateBillingCheckout,
+  validateUpgradePreview,
   parsePendingBillingCheckout,
   subscriptionSettlement,
   registrationSettlement,
@@ -495,4 +496,16 @@ test('version-bound checkout rejects altered revision or unapproved credit and a
   assert.throws(()=>validateBillingCheckout({...response,commercialRevisionId:'42'},quote,true),/verified/);
   assert.throws(()=>validateBillingCheckout({...response,historicalCreditMinor:1233},quote,true),/verified/);
   assert.throws(()=>validateBillingCheckout({...response,amountKesCents:0,historicalCreditMinor:quote.amountKesCents},quote,true),/verified/);
+});
+
+test('reviewed upgrade binds exact tenant, revision, cadence, target and price',()=>{
+  const catalog=parseBillingCatalog({plans:[{...plans[1],commercialRevisionId:'42',annualDiscountBps:2000}],...capabilities});
+  const quote=billingQuote(catalog,'growth','monthly',capabilities);
+  const response={tenantId:'tenant-a',sourcePlanId:'starter',targetPlanId:'growth',revisionId:'42',cycle:'monthly',
+    amountMinor:1000,renewalMinor:quote.amountKesCents,periodEnd:new Date(Date.now()+86400000).toISOString(),
+    expiresAt:new Date(Date.now()+60000).toISOString(),upgradeQuote:'abc.def'};
+  assert.equal(validateUpgradePreview(response,quote,'tenant-a','starter').amountMinor,1000);
+  for(const change of [{tenantId:'tenant-b'},{revisionId:'43'},{amountMinor:0},{renewalMinor:1},{cycle:'annual'},
+    {expiresAt:new Date(0).toISOString()},{upgradeQuote:'invalid'}])
+    assert.throws(()=>validateUpgradePreview({...response,...change},quote,'tenant-a','starter'),/verified/);
 });

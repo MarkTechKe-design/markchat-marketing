@@ -103,7 +103,7 @@ export type BillingOverview = {
     workspaceProvisioningStatus?: string;
     trialInfo: unknown;
   };
-  capabilities: BillingCapabilities & { canChangePlan?: boolean; canCheckout?: boolean; canScheduleCancellation?: boolean };
+  capabilities: BillingCapabilities & { canChangePlan?: boolean; canUpgrade?: boolean; canCheckout?: boolean; canScheduleCancellation?: boolean };
 };
 
 export async function fetchBillingSubscription(

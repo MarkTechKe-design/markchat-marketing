@@ -663,6 +663,7 @@ const plans = [
     supportsAnnualBilling,
     trialBillingNote,
     validateBillingCheckout,
+    validateUpgradePreview,
     type BillingCatalog,
     type BillingCycle,
     type ExistingBillingCheckout,
@@ -853,6 +854,12 @@ const plans = [
   function selected(name: string): string {
     return (form.querySelector(`input[name="${name}"]:checked`) as HTMLInputElement)?.value || '';
   }
+  function isEligibleUpgrade(current: BillingOverview, planId: string, cycle: string) {
+    const rank=['starter','growth','scale'];
+    return current.capabilities.canUpgrade===true && current.subscription?.status==='active' &&
+      current.subscription.billingCycle===cycle && rank.indexOf(current.subscription.planId)>=0 &&
+      rank.indexOf(planId)>rank.indexOf(current.subscription.planId);
+  }
   function renderSummary() {
     const card = selected('paymentMethod') === 'card';
     document.getElementById('mpesa-phone-field')?.classList.toggle('hidden', card);
@@ -889,10 +896,11 @@ const plans = [
     );
     setText('summary-cycle', cycle === 'annual' ? 'Annual · 12 months' : 'Monthly');
     setText('summary-method', card ? 'Card' : 'M-Pesa');
-    setText('summary-amount', formatKes(quote.amountKesCents));
+    const upgrade = isEligibleUpgrade(overview,quote.id,cycle);
+    setText('summary-amount', upgrade ? 'Quote on review' : formatKes(quote.amountKesCents));
     setText(
       'summary-amount-label',
-      pendingCheckout ? 'Selected quote · not charged' : cycle === 'annual' && overview.subscription?.status === 'active' && overview.subscription.billingCycle === 'monthly' ? 'Annual price before verified credit' : 'Total due now'
+      pendingCheckout ? 'Selected quote · not charged' : upgrade ? 'Prorated upgrade total' : cycle === 'annual' && overview.subscription?.status === 'active' && overview.subscription.billingCycle === 'monthly' ? 'Annual price before verified credit' : 'Total due now'
     );
     setText(
       'summary-charge-note',
@@ -916,12 +924,12 @@ const plans = [
       .getElementById('summary-approval-note')
       ?.classList.toggle(
         'hidden',
-        overview.capabilities.canChangePlan !== false || quote.id === overview.subscription?.planId
+        overview.capabilities.canChangePlan !== false || quote.id === overview.subscription?.planId || upgrade
       );
     const approvalRequired =
       !!overview.subscription &&
       overview.capabilities.canChangePlan !== true &&
-      quote.id !== overview.subscription.planId;
+      quote.id !== overview.subscription.planId && !upgrade;
     checkoutBtn.type = pendingCheckout ? 'button' : 'submit';
     checkoutBtn.disabled =
       submitting ||
@@ -939,7 +947,7 @@ const plans = [
               ? 'Contact support to restore billing'
               : approvalRequired
                 ? 'Plan change requires approval'
-                : `Pay ${formatKes(quote.amountKesCents)} with ${card ? 'card' : 'M-Pesa'}`
+                : upgrade ? 'Review prorated upgrade' : `Pay ${formatKes(quote.amountKesCents)} with ${card ? 'card' : 'M-Pesa'}`
       );
   }
 
@@ -997,7 +1005,7 @@ const plans = [
         );
         setText(
           'billing-upgrade-description',
-          'Your requested plan is selected below. Workspace plan changes remain subject to MarkChat Super Admin approval.'
+          'Your requested plan is selected below. Eligible paid upgrades are reviewed before payment; other plan changes require approval.'
         );
       }
     }
@@ -1456,7 +1464,7 @@ const plans = [
       (currentOverview.capabilities.canCheckout === false ||
         (currentOverview.subscription &&
           currentOverview.capabilities.canChangePlan !== true &&
-          selected('planSelect') !== currentOverview.subscription.planId))
+          selected('planSelect') !== currentOverview.subscription.planId && !isEligibleUpgrade(currentOverview, selected('planSelect'), selected('billingCycle'))))
     )
       return;
     document.getElementById('billing-error-box')?.classList.add('hidden');
@@ -1479,6 +1487,28 @@ const plans = [
           callbackUrl: `${window.location.origin}/billing/return`,
           accountId,
         });
+        let verifiedQuote = quote;
+        let upgradeAmount: number | undefined;
+        if (isEligibleUpgrade(currentOverview, quote.id, quote.billingCycle)) {
+          const held = readBillingCheckoutIntent(currentOverview.tenant.id);
+          if (held?.upgrade) {
+            payload.upgradeQuote=held.upgrade.token;
+            upgradeAmount=held.upgrade.amountMinor;
+          } else {
+            checkoutBtn.disabled=true;
+            fieldsets.forEach(fieldset=>{fieldset.disabled=true;});
+            const preview = validateUpgradePreview(await registrationRequest(apiUrl, '/api/v1/billing/upgrade-preview', {
+              method:'POST', headers:{Authorization:`Bearer ${currentToken}`,'Content-Type':'application/json'},
+              body:JSON.stringify({planId:quote.id,billingCycle:quote.billingCycle,commercialRevisionId:quote.commercialRevisionId}),
+            }),quote,currentOverview.tenant.id,currentOverview.subscription!.planId);
+            if(token!==currentToken||overview!==currentOverview)throw new Error('Billing context changed. Refresh before paying.');
+            if(!window.confirm(`Pay ${formatKes(preview.amountMinor)} for the upgrade now? Renewal remains ${new Date(preview.periodEnd).toLocaleDateString('en-KE')} at ${formatKes(preview.renewalMinor)} per ${quote.billingCycle==='annual'?'year':'month'}.`))
+              throw new Error('Upgrade was not confirmed. No payment was started.');
+            payload.upgradeQuote=preview.upgradeQuote;
+            upgradeAmount=preview.amountMinor;
+          }
+          verifiedQuote={...quote,amountKesCents:upgradeAmount};
+        }
         if (payload.phone) phoneInput.value = payload.phone;
         checkoutBtn.disabled = true;
         fieldsets.forEach((fieldset) => {
@@ -1486,7 +1516,7 @@ const plans = [
         });
         setText('btn-label', 'Preparing secure checkout…');
         newRequestKey = !readBillingCheckoutIntent(currentOverview.tenant.id);
-        const checkoutIntent = await beginBillingCheckoutIntent(currentOverview.tenant.id, payload);
+        const checkoutIntent = await beginBillingCheckoutIntent(currentOverview.tenant.id, payload, undefined, upgradeAmount);
         requestKey = checkoutIntent.key;
         const response = await registrationRequest(apiUrl, '/api/v1/billing/checkout', {
           method: 'POST',
@@ -1498,7 +1528,7 @@ const plans = [
           body: JSON.stringify(payload),
         });
         const subscription = currentOverview.subscription;
-        return validateBillingCheckout(response, quote,
+        return validateBillingCheckout(response, verifiedQuote,
           subscription?.status === 'active' && subscription.billingCycle === 'monthly' &&
           subscription.planId === quote.id && Date.parse(subscription.currentPeriodEnd || '') > Date.now());
 
@@ -1536,9 +1566,8 @@ const plans = [
     } catch (error) {
       if (
         requestKey &&
-        newRequestKey &&
         error instanceof RegistrationError &&
-        ([400, 401, 403, 404, 422].includes(error.status) || error.code === 'BILLING_PRICE_REVISION_CHANGED')
+        ((newRequestKey && ([400, 401, 403, 404, 422].includes(error.status) || error.code === 'BILLING_PRICE_REVISION_CHANGED')) || error.code === 'BILLING_UPGRADE_UNAVAILABLE')
       )
         clearBillingCheckoutIntent(requestKey);
       handleError(error, true);

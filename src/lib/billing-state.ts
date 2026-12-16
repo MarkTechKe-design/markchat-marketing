@@ -150,6 +150,20 @@ export type BillingCheckout = Partial<Omit<DarajaPayment, 'provider'>> & {
   currency: 'KES';
 };
 
+export function validateUpgradePreview(value: unknown, quote: BillingQuote, tenantId: string, sourcePlanId: string) {
+  const data=record(value);
+  if(data.tenantId!==tenantId||data.sourcePlanId!==sourcePlanId||data.targetPlanId!==quote.id||
+      data.revisionId!==quote.commercialRevisionId||data.cycle!==quote.billingCycle||
+      !positiveInteger(data.amountMinor)||data.amountMinor>quote.amountKesCents||
+      data.renewalMinor!==quote.amountKesCents||typeof data.periodEnd!=='string'||
+      !Number.isFinite(Date.parse(data.periodEnd))||typeof data.expiresAt!=='string'||
+      !Number.isFinite(Date.parse(data.expiresAt))||Date.parse(data.expiresAt)<=Date.now()||
+      typeof data.upgradeQuote!=='string'||data.upgradeQuote.length>2048||
+      !/^[-_A-Za-z0-9]+\.[-_A-Za-z0-9]+$/.test(data.upgradeQuote))
+    throw new Error('The upgrade quote could not be verified. Refresh Billing.');
+  return {upgradeQuote:data.upgradeQuote,amountMinor:data.amountMinor,renewalMinor:data.renewalMinor,
+    periodEnd:data.periodEnd,expiresAt:data.expiresAt};
+}
 export function validateBillingCheckout(value: unknown, quote: BillingQuote, allowHistoricalCredit = false): BillingCheckout {
   const data = record(value);
   const hasCredit = data.historicalCreditMinor !== undefined || data.grossAmountMinor !== undefined;

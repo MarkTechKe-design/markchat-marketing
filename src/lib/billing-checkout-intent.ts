@@ -6,6 +6,7 @@ export type BillingCheckoutIntent = {
   key: string;
   fingerprint: string;
   reference: string | null;
+  upgrade?: { token: string; amountMinor: number };
   selection: { planId: string; paymentMethod: string; billingCycle: string };
 };
 
@@ -30,7 +31,9 @@ export function readBillingCheckoutIntent(
       (value.reference === null || /^[a-zA-Z0-9_-]{8,100}$/.test(value.reference)) &&
       ['starter', 'growth', 'scale'].includes(value.selection?.planId) &&
       ['mpesa', 'card'].includes(value.selection?.paymentMethod) &&
-      ['monthly', 'annual'].includes(value.selection?.billingCycle)
+      ['monthly', 'annual'].includes(value.selection?.billingCycle) &&
+      (value.upgrade === undefined || (typeof value.upgrade?.token === 'string' && value.upgrade.token.length<=2048 &&
+        /^[-_A-Za-z0-9]+\.[-_A-Za-z0-9]+$/.test(value.upgrade.token) && Number.isSafeInteger(value.upgrade.amountMinor) && value.upgrade.amountMinor>0))
     )
       return value;
   } catch {
@@ -42,7 +45,8 @@ export function readBillingCheckoutIntent(
 export async function beginBillingCheckoutIntent(
   tenantId: string,
   payload: Record<string, string>,
-  storage = browserStorage()
+  storage = browserStorage(),
+  upgradeAmountMinor?: number
 ): Promise<BillingCheckoutIntent> {
   if (!storage)
     throw new Error(
@@ -62,6 +66,7 @@ export async function beginBillingCheckoutIntent(
         phone: payload.phone || '',
         accountId: payload.account_id || '',
         ...(payload.commercialRevisionId ? { commercialRevisionId: payload.commercialRevisionId } : {}),
+        ...(payload.upgradeQuote ? { upgradeQuote: payload.upgradeQuote, upgradeAmountMinor } : {}),
       })
     )
   );
@@ -76,7 +81,8 @@ export async function beginBillingCheckoutIntent(
       );
     return previous;
   }
-  const intent = { tenantId, key: crypto.randomUUID(), fingerprint, reference: null, selection };
+  const intent: BillingCheckoutIntent = { tenantId, key: crypto.randomUUID(), fingerprint, reference: null, selection,
+    ...(payload.upgradeQuote && Number.isSafeInteger(upgradeAmountMinor) && upgradeAmountMinor!>0 ? {upgrade:{token:payload.upgradeQuote,amountMinor:upgradeAmountMinor!}} : {}) };
   storage.setItem(STORAGE_KEY, JSON.stringify(intent));
   return intent;
 }
