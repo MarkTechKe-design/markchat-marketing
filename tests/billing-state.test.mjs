@@ -468,3 +468,31 @@ test('trial note comes from live policy and never promises a fixed trial or defe
   assert.match(trialBillingNote({ isTrial: true, isExpired: true, hoursRemaining: 0 }), /ended/i);
   assert.match(trialBillingNote(null), /confirmed payment/i);
 });
+
+
+test('versioned commercial catalog accepts per-tier discounts and unavailable tiers without inventing prices', () => {
+  const starter = {...plans[0], commercialRevisionId:'41', annualDiscountBps:1250, annualPriceKesCents:1575000};
+  const scale = {...plans[2], commercialRevisionId:'43', annualDiscountBps:0, annualPriceKesCents:6000000};
+  const catalog = parseBillingCatalog({plans:[starter,scale],billingCycles:['monthly','annual'],annualDiscountPercent:null});
+  assert.equal(catalog.plans.length,2);
+  assert.equal(supportsAnnualBilling(catalog,{billingCycles:['monthly','annual']}),true);
+  assert.equal(billingQuote(catalog,'starter','annual',{billingCycles:['annual']}).amountKesCents,1575000);
+  assert.throws(()=>billingQuote(catalog,'growth','monthly'),/available/);
+  assert.throws(()=>parseBillingCatalog({plans:[starter,plans[1]]}),/verified/);
+  assert.throws(()=>parseBillingCatalog({plans:[{...starter,commercialRevisionId:'9223372036854775808'}]}),/verified/);
+});
+
+test('version-bound checkout rejects altered revision or unapproved credit and accepts conserved historical credit', () => {
+  const catalog = parseBillingCatalog({plans:[{...plans[0],commercialRevisionId:'41',annualDiscountBps:2000}],...capabilities});
+  const quote=billingQuote(catalog,'starter','annual',capabilities);
+  const payload=billingCheckoutPayload({quote,paymentMethod:'card',callbackUrl:'https://markchat.co.ke/billing/return'});
+  assert.equal(payload.commercialRevisionId,'41');
+  const response={reference:'checkout-reference',authorizationUrl:'https://checkout.paystack.com/example',
+    currency:'KES',billingCycle:'annual',planId:'starter',commercialRevisionId:'41',
+    amountKesCents:quote.amountKesCents-1234,grossAmountMinor:quote.amountKesCents,historicalCreditMinor:1234};
+  assert.throws(()=>validateBillingCheckout(response,quote),/verified/);
+  assert.equal(validateBillingCheckout(response,quote,true).amountKesCents,quote.amountKesCents-1234);
+  assert.throws(()=>validateBillingCheckout({...response,commercialRevisionId:'42'},quote,true),/verified/);
+  assert.throws(()=>validateBillingCheckout({...response,historicalCreditMinor:1233},quote,true),/verified/);
+  assert.throws(()=>validateBillingCheckout({...response,amountKesCents:0,historicalCreditMinor:quote.amountKesCents},quote,true),/verified/);
+});

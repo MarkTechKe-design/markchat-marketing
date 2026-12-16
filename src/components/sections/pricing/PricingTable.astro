@@ -65,6 +65,7 @@ interface Props {
   /** Section background style */
   background?: 'default' | 'muted' | 'accent';
   flatPreview?: boolean;
+  liveCatalogUrl?: string;
 }
 
 const {
@@ -76,6 +77,7 @@ const {
   footerLink,
   background = 'default',
   flatPreview = false,
+  liveCatalogUrl,
 } = Astro.props;
 
 const hasHeading = title || subtitle;
@@ -103,6 +105,7 @@ function formatPrice(price: number): string {
     <section
       class="border-b border-border bg-surface py-12 sm:py-16 lg:py-24"
       aria-label="MarkChat Core subscription pricing"
+      data-live-catalog={liveCatalogUrl}
     >
       <div class="mx-auto max-w-[1200px] px-5 sm:px-8 lg:px-10">
         <div class="mb-10 max-w-3xl">
@@ -114,6 +117,7 @@ function formatPrice(price: number): string {
         <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {plans.map((plan) => (
             <article
+              data-live-plan={liveCatalogUrl !== undefined && plan.monthlyPrice !== null ? plan.name.toLowerCase() : undefined}
               class:list={[
                 'relative flex flex-col rounded-xl border bg-surface-elevated p-6 transition-colors',
                 plan.highlighted
@@ -135,14 +139,22 @@ function formatPrice(price: number): string {
                   {plan.description}
                 </p>
                 <p class="mt-5 text-3xl font-extrabold text-text">
-                  {plan.monthlyPrice === null
-                    ? plan.customPrice || 'Custom'
-                    : formatPrice(plan.monthlyPrice)}
-                  {plan.monthlyPrice !== null && (
-                    <span class="text-sm font-normal text-text-muted"> / month</span>
+                  {liveCatalogUrl !== undefined && plan.monthlyPrice !== null ? (
+                    <span data-live-price>Check current price</span>
+                  ) : (
+                    <>
+                      {plan.monthlyPrice === null ? plan.customPrice || 'Custom' : formatPrice(plan.monthlyPrice)}
+                      {plan.monthlyPrice !== null && <span class="text-sm font-normal text-text-muted"> / month</span>}
+                    </>
                   )}
                 </p>
               </div>
+              {liveCatalogUrl !== undefined && plan.monthlyPrice !== null && (
+                <div class="mt-3 text-sm text-text-muted" aria-live="polite">
+                  <p data-live-annual></p>
+                  <p data-live-allowances></p>
+                </div>
+              )}
               <ul class="mt-6 flex-1 space-y-3 border-t border-border pt-5">
                 {plan.features.map((feature) => (
                   <li class="flex items-start gap-2 text-sm leading-relaxed text-text-muted">
@@ -152,7 +164,9 @@ function formatPrice(price: number): string {
                 ))}
               </ul>
               <a
-                href={plan.cta.href}
+                href={liveCatalogUrl !== undefined && plan.monthlyPrice !== null ? '/contact' : plan.cta.href}
+                data-live-cta={liveCatalogUrl !== undefined && plan.monthlyPrice !== null ? plan.cta.href : undefined}
+                data-live-label={plan.cta.label}
                 class:list={[
                   'mt-7 inline-flex min-h-11 items-center justify-center rounded-lg border px-4 py-3 text-sm font-semibold transition-colors',
                   plan.highlighted
@@ -160,7 +174,7 @@ function formatPrice(price: number): string {
                     : 'border-border bg-background text-text hover:border-primary/50',
                 ]}
               >
-                {plan.cta.label}
+                {liveCatalogUrl !== undefined && plan.monthlyPrice !== null ? 'Contact Sales' : plan.cta.label}
               </a>
             </article>
           ))}
@@ -174,7 +188,7 @@ function formatPrice(price: number): string {
         )}
         <p class="mt-5 text-xs text-text-muted">
           Prices and availability follow the current subscription catalog. Provider charges and
-          integrations may require separate agreements. Annual checkout is not shown.
+          integrations may require separate agreements. Annual totals appear when the current catalog is verified.
         </p>
       </div>
     </section>
@@ -349,6 +363,43 @@ function formatPrice(price: number): string {
 }
 
 <script>
+  import { parseBillingCatalog, formatKes } from '@/lib/billing-state';
+
+  async function refreshLivePricing() {
+    for (const section of document.querySelectorAll<HTMLElement>('[data-live-catalog]')) {
+      try {
+        const url = new URL(section.dataset.liveCatalog || '');
+        if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)))
+          throw new Error('Invalid catalog URL');
+        const response = await fetch(url, { credentials: 'omit', redirect: 'error', cache: 'no-store' });
+        if (!response.ok) throw new Error('Catalog unavailable');
+        const catalog = parseBillingCatalog(await response.json());
+        for (const article of section.querySelectorAll<HTMLElement>('[data-live-plan]')) {
+          const plan = catalog.plans.find((item) => item.id === article.dataset.livePlan);
+          const price = article.querySelector<HTMLElement>('[data-live-price]');
+          const annual = article.querySelector<HTMLElement>('[data-live-annual]');
+          const allowances = article.querySelector<HTMLElement>('[data-live-allowances]');
+          const cta = article.querySelector<HTMLAnchorElement>('[data-live-cta]');
+          if (!plan || !plan.commercialRevisionId) {
+            if (price) price.textContent = 'Unavailable';
+            continue;
+          }
+          if (price) price.textContent = formatKes(plan.priceKesCents) + ' / month';
+          if (annual && catalog.billingCycles.includes('annual') && plan.annualPriceKesCents)
+            annual.textContent = formatKes(plan.annualPriceKesCents) + ' / year';
+          if (allowances) allowances.textContent = plan.maxAgents + ' agent seats · ' +
+            (plan.maxInboxes === null ? 'Unlimited inboxes' : plan.maxInboxes + ' inboxes');
+          if (cta && cta.dataset.liveCta && /^\/(?!\/)/.test(cta.dataset.liveCta)) {
+            cta.href = cta.dataset.liveCta;
+            cta.textContent = cta.dataset.liveLabel || 'View plan';
+          }
+        }
+      } catch {
+        // Never present cached build-time amounts as current commercial pricing.
+      }
+    }
+  }
+
   function initPricingToggle() {
     const toggleButtons = document.querySelectorAll('.pricing-toggle-btn');
     const priceDisplays = document.querySelectorAll('.price-display');
@@ -396,7 +447,10 @@ function formatPrice(price: number): string {
 
   // Initialize on page load
   initPricingToggle();
+  void refreshLivePricing();
 
   // Re-initialize on Astro page transitions (View Transitions)
   document.addEventListener('astro:page-load', initPricingToggle);
+  document.addEventListener('astro:page-load', refreshLivePricing);
 </script>
+

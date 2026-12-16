@@ -61,6 +61,7 @@ export async function beginBillingCheckoutIntent(
         ...selection,
         phone: payload.phone || '',
         accountId: payload.account_id || '',
+        ...(payload.commercialRevisionId ? { commercialRevisionId: payload.commercialRevisionId } : {}),
       })
     )
   );
@@ -108,3 +109,4 @@ export function clearBillingCheckoutIntent(
     /* The server remains authoritative when browser storage is unavailable. */
   }
 }
+

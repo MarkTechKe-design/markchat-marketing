@@ -11,6 +11,8 @@ export type BillingPlan = {
   name: string;
   priceKesCents: number;
   annualPriceKesCents?: number;
+  commercialRevisionId?: string;
+  annualDiscountBps?: number;
   maxAgents: number;
   maxInboxes: number | null;
 };
@@ -36,36 +38,45 @@ const record = (value: unknown): Record<string, unknown> =>
 export function parseBillingCatalog(value: unknown): BillingCatalog {
   const data = record(value);
   if (!Array.isArray(data.plans)) throw new Error('Current pricing could not be verified.');
-  const plans = PLAN_IDS.map((id) => {
-    const matches = (data.plans as unknown[]).map(record).filter((plan) => plan.id === id);
-    const plan = matches[0];
-    if (
-      matches.length !== 1 ||
-      !positiveInteger(plan?.priceKesCents) ||
-      !positiveInteger(plan?.maxAgents) ||
-      (plan?.maxInboxes !== null && !positiveInteger(plan?.maxInboxes))
-    )
+  const raw = data.plans.map(record);
+  const versioned = raw.length > 0 && raw.every((plan) =>
+    typeof plan.commercialRevisionId === 'string' && /^[1-9]\d{0,18}$/.test(plan.commercialRevisionId) &&
+    BigInt(plan.commercialRevisionId) <= 9223372036854775807n);
+  if (raw.some((plan) => !PLAN_IDS.includes(plan.id as BillingPlanId)) ||
+      (!versioned && raw.some((plan) => plan.commercialRevisionId !== undefined)) ||
+      raw.length === 0 || new Set(raw.map((plan) => plan.id)).size !== raw.length ||
+      (!versioned && raw.length !== PLAN_IDS.length))
+    throw new Error('Current pricing could not be verified. Please refresh before paying.');
+  const plans = PLAN_IDS.filter((id) => raw.some((plan) => plan.id === id)).map((id) => {
+    const plan = raw.find((candidate) => candidate.id === id)!;
+    if (!positiveInteger(plan.priceKesCents) || plan.priceKesCents > 2147483647 ||
+      !positiveInteger(plan.maxAgents) ||
+      (plan.maxInboxes !== null && !positiveInteger(plan.maxInboxes)))
       throw new Error('Current pricing could not be verified. Please refresh before paying.');
+    const bps = versioned ? plan.annualDiscountBps : 2000;
+    const validDiscount = typeof bps === 'number' && Number.isInteger(bps) && bps >= 0 && bps <= 9999;
+    const expected = validDiscount
+      ? Number((BigInt(plan.priceKesCents) * 12n * BigInt(10000 - bps) + 5000n) / 10000n) : null;
+    const annual = positiveInteger(plan.annualPriceKesCents) &&
+      plan.annualPriceKesCents <= 2147483647 && plan.annualPriceKesCents === expected;
     return {
       id,
       name: id.charAt(0).toUpperCase() + id.slice(1),
       priceKesCents: plan.priceKesCents,
       maxAgents: plan.maxAgents,
       maxInboxes: plan.maxInboxes as number | null,
-      ...(positiveInteger(plan.annualPriceKesCents)
-        ? { annualPriceKesCents: plan.annualPriceKesCents }
-        : {}),
+      ...(versioned ? { commercialRevisionId: plan.commercialRevisionId as string } : {}),
+      ...(annual ? { annualPriceKesCents: plan.annualPriceKesCents as number, annualDiscountBps: bps as number } : {}),
     };
   });
-  const supportsAnnual =
-    Array.isArray(data.billingCycles) &&
-    data.billingCycles.includes('annual') &&
-    data.annualDiscountPercent === 20 &&
-    plans.every((plan) => plan.annualPriceKesCents === (plan.priceKesCents * 12 * 80) / 100);
+  const supportsAnnual = Array.isArray(data.billingCycles) &&
+    data.billingCycles.includes('annual') && (versioned || data.annualDiscountPercent === 20) &&
+    plans.every((plan) => positiveInteger(plan.annualPriceKesCents));
+  const discounts = new Set(plans.map((plan) => plan.annualDiscountBps));
   return {
     plans,
     billingCycles: supportsAnnual ? ['monthly', 'annual'] : ['monthly'],
-    annualDiscountPercent: supportsAnnual ? 20 : null,
+    annualDiscountPercent: supportsAnnual && discounts.size === 1 ? plans[0].annualDiscountBps! / 100 : null,
   };
 }
 
@@ -73,13 +84,10 @@ export function supportsAnnualBilling(
   catalog: BillingCatalog,
   capabilities?: BillingCapabilities
 ): boolean {
-  return (
-    catalog.billingCycles.includes('annual') &&
-    catalog.annualDiscountPercent === 20 &&
-    Array.isArray(capabilities?.billingCycles) &&
-    capabilities.billingCycles.includes('annual') &&
-    capabilities.annualDiscountPercent === 20
-  );
+  return catalog.billingCycles.includes('annual') &&
+    Array.isArray(capabilities?.billingCycles) && capabilities.billingCycles.includes('annual') &&
+    (catalog.plans.every((plan) => !!plan.commercialRevisionId) ||
+      (catalog.annualDiscountPercent === 20 && capabilities.annualDiscountPercent === 20));
 }
 
 export function billingQuote(
@@ -125,6 +133,7 @@ export function billingCheckoutPayload(input: {
     throw new Error('Enter a valid Kenyan M-Pesa phone number, such as 0712 345 678.');
   return {
     planId: input.quote.id,
+    ...(input.quote.commercialRevisionId ? { commercialRevisionId: input.quote.commercialRevisionId } : {}),
     paymentMethod: input.paymentMethod,
     callbackUrl: input.callbackUrl,
     ...(input.quote.billingCycle === 'annual' ? { billingCycle: 'annual' } : {}),
@@ -141,11 +150,18 @@ export type BillingCheckout = Partial<Omit<DarajaPayment, 'provider'>> & {
   currency: 'KES';
 };
 
-export function validateBillingCheckout(value: unknown, quote: BillingQuote): BillingCheckout {
+export function validateBillingCheckout(value: unknown, quote: BillingQuote, allowHistoricalCredit = false): BillingCheckout {
   const data = record(value);
+  const hasCredit = data.historicalCreditMinor !== undefined || data.grossAmountMinor !== undefined;
+  const amountMatches = hasCredit
+    ? allowHistoricalCredit && quote.billingCycle === 'annual' && !!quote.commercialRevisionId &&
+      data.grossAmountMinor === quote.amountKesCents && positiveInteger(data.historicalCreditMinor) &&
+      positiveInteger(data.amountKesCents) && data.amountKesCents < quote.amountKesCents &&
+      data.historicalCreditMinor === quote.amountKesCents - data.amountKesCents
+    : data.amountKesCents === quote.amountKesCents;
   const native =
     data.provider === 'daraja'
-      ? parseDarajaPayment(data, { purpose: 'subscription', amountKesCents: quote.amountKesCents })
+      ? parseDarajaPayment(data, { purpose: 'subscription', amountKesCents: data.amountKesCents as number })
       : null;
   const url = registrationCheckoutUrl(data.authorizationUrl);
   const pendingWithoutUrl =
@@ -162,7 +178,8 @@ export function validateBillingCheckout(value: unknown, quote: BillingQuote): Bi
   if (
     typeof data.reference !== 'string' ||
     !/^[a-zA-Z0-9_-]{8,100}$/.test(data.reference) ||
-    data.amountKesCents !== quote.amountKesCents ||
+    !amountMatches ||
+    (quote.commercialRevisionId !== undefined && data.commercialRevisionId !== quote.commercialRevisionId) ||
     data.currency !== 'KES' ||
     (url &&
       (data.requiresReconciliation === true ||
@@ -182,7 +199,7 @@ export function validateBillingCheckout(value: unknown, quote: BillingQuote): Bi
       : {}),
     reference: data.reference,
     authorizationUrl: url,
-    amountKesCents: quote.amountKesCents,
+    amountKesCents: data.amountKesCents as number,
     currency: 'KES',
   };
 }
@@ -358,3 +375,4 @@ export function trialBillingNote(value: unknown): string {
   }
   return 'Your selected plan is activated after confirmed payment and workspace synchronization.';
 }
+
