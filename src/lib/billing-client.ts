@@ -94,6 +94,7 @@ export type BillingOverview = {
     billingCycle: string;
     paymentMethod?: 'mpesa' | 'card' | null;
     currentPeriodEnd: string | null;
+    cancellationScheduledFor?: string | null;
   } | null;
   plan: { id: string; name: string } | null;
   entitlements: {
@@ -102,7 +103,7 @@ export type BillingOverview = {
     workspaceProvisioningStatus?: string;
     trialInfo: unknown;
   };
-  capabilities: BillingCapabilities & { canChangePlan?: boolean; canCheckout?: boolean };
+  capabilities: BillingCapabilities & { canChangePlan?: boolean; canCheckout?: boolean; canScheduleCancellation?: boolean };
 };
 
 export async function fetchBillingSubscription(
@@ -236,3 +237,4 @@ export async function fetchDarajaPaymentStatus(
   );
   return parseDarajaPayment(data.transaction, expected);
 }
+
