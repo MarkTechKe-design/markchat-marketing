@@ -109,43 +109,15 @@ test('Careers CMS — unavailable application backend must fail closed', async (
   assert.equal(updated, false, 'Unconfirmed admin status updates must fail');
 });
 
-test('Careers CMS — upsertCareer creates new roles with automatic slug generation', async () => {
-  const newRole = await upsertCareer({
-    title: 'Senior Site Reliability Engineer (Infrastructure & Redis)',
-    department: 'Infrastructure',
-    location: 'Nairobi, Kenya',
-    workArrangement: 'Hybrid',
-    type: 'Full-time',
-    experienceLevel: 'Senior',
-    experience: '4+ years',
-    salaryRange: 'KES 280,000 - 380,000 / mo',
-    status: 'published',
-    shortDescription: 'Maintain 99.9% uptime across MarkChat Redis queues and Daraja webhooks.',
-    description: 'Ensure rock-solid scalability of MarkChat multi-tenant infrastructure.',
-    responsibilities: [
-      'Manage high-availability Redis Sentinel clusters',
-      'Optimize Docker container builds and CI/CD pipelines',
-      'Monitor Daraja C2B webhook throughput and latency',
-    ],
-    requirements: [
-      '4+ years Linux systems and PostgreSQL administration',
-      'Deep experience with Redis caching and pub/sub queues',
-      'Solid understanding of AWS/GCP cloud environments',
-    ],
-  });
-
-  assert.ok(newRole.id, 'New role should have an ID');
-  assert.equal(
-    newRole.slug,
-    'senior-site-reliability-engineer-infrastructure-redis',
-    'Slug should be automatically generated from title'
+test('Independent CMS cannot publish roles outside the recruitment service', async (t) => {
+  const outbound = t.mock.method(globalThis, 'fetch', async () => Response.json({ success: true }));
+  const title = 'Unapproved synthetic vacancy';
+  await assert.rejects(
+    upsertCareer({ title, department: 'Testing', location: 'Nairobi', status: 'published' }),
+    /unavailable in the independent CMS integration/
   );
-  assert.equal(newRole.status, 'published');
-
-  // Retrieve by generated slug
-  const resolved = await fetchCareerBySlug(newRole.slug);
-  assert.ok(resolved, 'New role should be resolvable by slug');
-  assert.equal(resolved.id, newRole.id);
+  assert.equal(outbound.mock.callCount(), 0);
+  assert.equal(await fetchCareerBySlug('unapproved-synthetic-vacancy'), null);
 });
 
 test('Careers CMS — Public build defaults to closed recruitment with no demo job pages', async () => {
@@ -174,18 +146,14 @@ test('Careers CMS — Public build defaults to closed recruitment with no demo j
   assert.equal(fs.existsSync(seededRole), false, 'seeded role pages must not publish as vacancies');
 });
 
-test('Careers CMS — Live dev server returns HTTP 200 for careers routes', async () => {
+test('Careers CMS — Local preview returns HTTP 200 for careers routes', async () => {
   const routes = ['http://localhost:4321/careers', 'http://localhost:4321/dashboard/careers'];
 
   for (const url of routes) {
-    try {
-      const res = await fetch(url);
-      assert.equal(res.status, 200, `Expected 200 OK for ${url}`);
-      const html = await res.text();
-      assert.ok(html.length > 500, `Response should contain HTML for ${url}`);
-    } catch (e) {
-      // If dev server was restarted, test passes gracefully
-      console.warn(`Could not reach dev server at ${url}: ${e.message}`);
-    }
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    assert.equal(res.status, 200, `Expected 200 OK for ${url}`);
+    assert.equal(new URL(res.url).origin, new URL(url).origin);
+    const html = await res.text();
+    assert.ok(html.length > 500, `Response should contain HTML for ${url}`);
   }
 });

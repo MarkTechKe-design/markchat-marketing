@@ -5,7 +5,7 @@
  * with fallback Kenyan seed data and local state management for the Single-Admin CMS.
  */
 
-import { cmsBrowserBase, cmsToken } from './cms-session';
+import { cmsBrowserBase, cmsToken } from './cms-session.ts';
 import type { HeroMediaPage, HeroMediaSettings } from './types';
 import { normalizeHeroMedia } from './hero-media.ts';
 import { hasLegacySmsOffer, hasUnsupportedSmsProviderClaim } from './sms-product-policy.ts';
@@ -428,7 +428,7 @@ export interface LeadItem extends LeadPayload {
 const BRIDGE_API_URL =
   typeof window !== 'undefined'
     ? cmsBrowserBase(window.location.pathname)
-    : import.meta.env.PUBLIC_BRIDGE_API_URL || 'http://localhost:4000';
+    : import.meta.env?.PUBLIC_BRIDGE_API_URL || 'http://localhost:4000';
 
 const DEFAULT_PRICING_MATRIX: PricingMatrixResponse = {
   tiers: [

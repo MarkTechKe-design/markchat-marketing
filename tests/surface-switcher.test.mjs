@@ -30,7 +30,9 @@ class Element {
   }
 }
 
-function initialize(url, { token = 'existing-cms-session', cookie = '', config = {} } = {}) {
+const testToken = 'mc_cms_' + 'a'.repeat(64);
+function initialize(url, { token = testToken, cookie = '', config = {} } = {}) {
+  const shell = new Element('main');
   const nav = new Element('nav');
   nav.dataset = config;
   const logout = new Element('a', { href: '/dashboard/login?logout=1' });
@@ -43,6 +45,7 @@ function initialize(url, { token = 'existing-cms-session', cookie = '', config =
     cookie,
     createElement: (tag) => new Element(tag),
     querySelector(selector) {
+      if (selector === '.dashboard-shell') return shell;
       assert.equal(selector, '[data-cms-surface-switcher]');
       return nav;
     },
@@ -57,14 +60,28 @@ function initialize(url, { token = 'existing-cms-session', cookie = '', config =
     redirect = href;
   };
   const sessionStorage = {
+    removeItem(key) {
+      assert.equal(key, 'markchat_admin_token');
+      token = null;
+    },
     getItem(key) {
       assert.equal(key, 'markchat_admin_token');
       return token;
     },
   };
 
-  initializeCmsDashboard(page, location, sessionStorage);
-  return { nav, logout, form, core, external, mounted, unrelated, redirect };
+  const original = globalThis.fetch;
+  const requests = [];
+  try {
+    globalThis.fetch = async (path, options) => {
+      requests.push({ path, options });
+      return Response.json({ authenticated: true });
+    };
+    initializeCmsDashboard(page, location, sessionStorage);
+  } finally {
+    globalThis.fetch = original;
+  }
+  return { nav, logout, form, core, external, mounted, unrelated, shell, requests, get redirect() { return redirect; } };
 }
 
 function assertSwitcher(nav, hrefs) {
@@ -216,7 +233,7 @@ test('desktop and mobile active paths normalize the visible CMS mount, slash and
   assert.equal(normalizeDashboardPath('/dashboardMain'), '/dashboard');
 });
 
-test('direct legacy dashboard uses a local login redirect and honors the existing CMS cookie', () => {
+test('direct legacy dashboard rejects cookie-only access and verifies its session before display', async () => {
   const url = 'http://localhost:4321/dashboardMain?source=legacy';
   const missingSession = initialize(url, { token: null });
   assert.equal(missingSession.nav.hidden, true);
@@ -224,7 +241,21 @@ test('direct legacy dashboard uses a local login redirect and honors the existin
   assert.equal(login.pathname, '/dashboard/login');
   assert.equal(login.searchParams.get('redirect'), '/dashboardMain');
 
-  const existingSession = initialize(url, { token: null, cookie: 'markchat_admin_token=existing' });
+  const cookieOnly = initialize(url, { token: null, cookie: 'markchat_admin_token=existing' });
+  assert.equal(cookieOnly.redirect, missingSession.redirect);
+  assert.equal(cookieOnly.requests.length, 0);
+  assert.equal(cookieOnly.shell.hidden, true);
+  const existingSession = initialize(url);
+  assert.equal(existingSession.shell.inert, true);
+  assert.equal(existingSession.requests.length, 1);
+  const [{ path, options }] = existingSession.requests;
+  assert.equal(path, '/_cms/api/admin/cms/session');
+  assert.equal(options.headers.Authorization, 'Bearer ' + testToken);
+  assert.equal(options.credentials, 'omit');
+  assert.equal(options.redirect, 'error');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(existingSession.shell.hidden, false);
+  assert.equal(existingSession.shell.inert, false);
   assertSwitcher(existingSession.nav, [
     'http://localhost:3000/app',
     'http://localhost:5000/admin',

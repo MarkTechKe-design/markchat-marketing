@@ -88,26 +88,56 @@ test('public edge endpoints reject cross-site and unavailable rate-limit service
 
 test('lead success is conditional on explicit persistence confirmation', async () => {
   const previousFetch = globalThis.fetch;
-  let received;
+  const secret = 'mc_lead_' + 'a'.repeat(64);
+  const id = '00000000-0000-4000-8000-000000000001';
+  const key = '00000000-0000-4000-8000-000000000002';
+  const env = {
+    MARKCHAT_RATE_DB: fakeD1(),
+    RATE_HASH_SECRET,
+    CMS_API_BASE_URL: 'https://api.markchat.co.ke',
+    CMS_SERVICE_TOKEN: secret,
+  };
+  const submit = (headers = { 'Idempotency-Key': key }) =>
+    submitLead({ request: request('/api/leads', validLead(), headers), env });
   try {
-    globalThis.fetch = async (_url, options) => {
-      received = JSON.parse(options.body);
-      return Response.json({ success: false }, { status: 201 });
+    const calls = [];
+    let receipt = { success: false };
+    let status = 201;
+    globalThis.fetch = async (url, options) => {
+      calls.push({ url, options });
+      return Response.json(receipt, { status });
     };
-    const env = {
-      MARKCHAT_RATE_DB: fakeD1(),
-      RATE_HASH_SECRET,
-      CMS_API_BASE_URL: 'https://cms.example.co.ke',
-    };
-    const failed = await submitLead({ request: request('/api/leads', validLead()), env });
-    assert.equal(failed.status, 502);
-    assert.equal((await failed.json()).success, false);
-    assert.match(received.adminReplyMailto, /^mailto:/);
-
-    globalThis.fetch = async () => Response.json({ success: true }, { status: 201 });
-    const success = await submitLead({ request: request('/api/leads', validLead()), env });
+    assert.equal((await submit({})).status, 400);
+    assert.equal(calls.length, 0);
+    for (const invalid of [
+      { success: false }, { success: true }, { success: true, persisted: false, id, duplicate: false },
+      { success: true, persisted: true, id: 'bad-id', duplicate: false },
+      { success: true, persisted: true, id, duplicate: true },
+    ]) {
+      receipt = invalid;
+      const failed = await submit();
+      assert.equal(failed.status, 502);
+      assert.equal((await failed.json()).success, false);
+    }
+    const { url, options } = calls[0];
+    assert.equal(url, 'https://api.markchat.co.ke/api/internal/cms/leads');
+    assert.equal(options.headers.Authorization, 'Bearer ' + secret);
+    assert.equal(options.headers['Idempotency-Key'], key);
+    assert.equal(options.redirect, 'error');
+    assert.ok(!('adminReplyMailto' in JSON.parse(options.body)));
+    receipt = { success: true, persisted: true, duplicate: false, id };
+    const success = await submit();
     const json = await success.json();
     assert.equal(success.status, 201);
+    assert.equal(json.id, id);
+    assert.equal(json.persisted, true);
+    status = 200;
+    receipt = { ...receipt, duplicate: true };
+    const retry = await submit();
+    assert.equal(retry.status, 200);
+    const recovered = await retry.json();
+    assert.equal(recovered.duplicate, true);
+    assert.equal(recovered.notificationSent, false);
     assert.equal(json.success, true);
     assert.equal(json.notificationSent, false);
     assert.ok(
@@ -189,6 +219,9 @@ test('widget never interpolates user or AI messages into innerHTML or bundles se
   assert.match(widget, /Escape/);
   assert.match(widget, /75dvh/);
   assert.match(widget, /Product Guide/);
-  assert.match(lead, /success === true/);
+  assert.match(lead, /receipt\.success !== true/);
+  assert.match(lead, /receipt\.persisted !== true/);
+  assert.match(widget, /\.persisted !== true/);
+  assert.match(widget, /'Idempotency-Key': leadAttempt\.id/);
   assert.match(ai, /productGuide/);
 });

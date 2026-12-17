@@ -1,4 +1,4 @@
-import { cmsBrowserBase, cmsToken, verifyCmsSession } from './cms-session';
+import { cmsBrowserBase, cmsToken, verifyCmsSession } from './cms-session.ts';
 import { resolveSurfaceNavigation } from '../shared/surface-navigation.mjs';
 
 const CMS_MOUNT = '/_cms';

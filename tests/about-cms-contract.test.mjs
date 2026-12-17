@@ -14,7 +14,7 @@ import { createAboutCmsHandler } from '../src/lib/server/about-cms.ts';
 const ADMIN = '/api/admin/cms/about/settings';
 const PUBLIC = '/api/public/about/settings';
 const ORIGIN = 'https://markchat.co.ke';
-const TOKEN = 'test-only.cms.admin.session';
+const TOKEN = 'mc_cms_' + 'a'.repeat(64);
 const CUSTOMER = 'test-only.customer.session';
 const ACTOR = 'cms-admin-fixture';
 const content = (title) => normalizeAboutContent({ hero: { title } });
@@ -35,10 +35,11 @@ function fixture(t) {
     rmSync(directory, { recursive: true, force: true });
   });
 
+  const revisionId = (id) => '00000000-0000-4000-8000-' + String(id).padStart(12, '0');
   const revision = (id) => {
     if (id == null) return null;
     const row = db.prepare('SELECT content FROM revisions WHERE id = ?').get(id);
-    return { revision: String(id), content: JSON.parse(row.content) };
+    return { revision: revisionId(id), content: JSON.parse(row.content) };
   };
   const state = () => db.prepare('SELECT draft, published FROM state WHERE id = 1').get();
   const transaction = (work) => {
@@ -67,7 +68,7 @@ function fixture(t) {
     publishDraft: async (expected, actor) =>
       transaction(() => {
         const id = state().draft;
-        if (id == null || String(id) !== expected) return null;
+        if (id == null || revisionId(id) !== expected) return null;
         db.prepare('UPDATE state SET published = ?, draft = NULL WHERE id = 1').run(id);
         db.prepare('INSERT INTO audit VALUES (?, ?, ?)').run(id, actor, 'publish');
         return revision(id);

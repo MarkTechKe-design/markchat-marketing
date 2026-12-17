@@ -1,7 +1,7 @@
 export const CMS_TOKEN_KEY = 'markchat_admin_token';
 export function cmsBrowserBase(pathname: string): string {
   if (pathname.startsWith('/_cms/dashboard')) return '/_cms';
-  const configured = import.meta.env.PUBLIC_CMS_BROWSER_BASE || '/_cms';
+  const configured = import.meta.env?.PUBLIC_CMS_BROWSER_BASE || '/_cms';
   if (configured !== '/_cms')
     throw Error('CMS browser base must be the restricted same-origin mount');
   return configured;
