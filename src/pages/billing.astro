@@ -538,6 +538,17 @@ const plans = [
                   <dt>Annual saving</dt><dd id="summary-saving" class="font-semibold"></dd>
                 </div>
               </dl>
+              <div id="promotion-panel" hidden class="mt-5 space-y-2 text-sm">
+                <label for="promotion-code" class="font-medium">Monthly discount code</label>
+                <div class="flex flex-wrap gap-2">
+                  <input id="promotion-code" maxlength="32" autocomplete="off" spellcheck="false"
+                    class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-transparent px-3 py-2 uppercase dark:border-slate-600"
+                    aria-describedby="promotion-status" />
+                  <button type="button" id="promotion-apply"
+                    class="rounded-lg border border-blue-600 px-4 py-2 font-semibold text-blue-700 disabled:opacity-50 dark:text-blue-300">Apply</button>
+                </div>
+                <p id="promotion-status" role="status" class="text-slate-600 dark:text-slate-300"></p>
+              </div>
               <div class="my-6 border-t border-slate-200 pt-6 dark:border-slate-800">
                 <div class="flex flex-wrap items-end justify-between gap-2">
                   <span id="summary-amount-label" class="text-sm font-medium">Total due now</span
@@ -665,6 +676,7 @@ const plans = [
     trialBillingNote,
     validateBillingCheckout,
     validateUpgradePreview,
+    validatePromotionPreview,
     type BillingCatalog,
     type BillingCycle,
     type ExistingBillingCheckout,
@@ -871,6 +883,65 @@ const plans = [
     const schedule=current.subscription?.downgrade;
     return schedule?.status==='awaiting_renewal' && schedule.planId===planId && schedule.cycle===cycle;
   }
+  const promoPanel = document.getElementById('promotion-panel')!;
+  const promoInput = document.getElementById('promotion-code') as HTMLInputElement;
+  const promoApply = document.getElementById('promotion-apply') as HTMLButtonElement;
+  let promotion: ReturnType<typeof validatePromotionPreview> | null = null;
+  let promoVersion = 0;
+  let checkingPromo = false;
+  const enteredCode = () => promoInput.value.trim().toUpperCase();
+  function resetPromotion(clearInput = false) {
+    promoVersion++;
+    checkingPromo = false;
+    promotion = null;
+    if (clearInput) promoInput.value = '';
+    setText('promotion-status', enteredCode() ? 'Apply the code or clear it to pay the regular price.' : '');
+  }
+  function eligibleForCode(current: BillingOverview, quote: ReturnType<typeof billingQuote>) {
+    const sub = current.subscription;
+    return current.capabilities.canApplyPromotion === true && current.capabilities.canCheckout === true &&
+      !!quote.commercialRevisionId && quote.billingCycle === 'monthly' && !pendingCheckout &&
+      !sub?.downgrade && !sub?.cancellationScheduledFor &&
+      (!sub || (sub.planId === quote.id && !(sub.status === 'active' && sub.billingCycle === 'annual')));
+  }
+  promoInput.addEventListener('input', () => { resetPromotion(); renderSummary(); });
+  promoInput.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); promoApply.click(); }
+  });
+  promoApply.addEventListener('click', async () => {
+    if (!catalog || !overview || !token || loading || submitting || cancelling || checkingPromo || refreshRequired) return;
+    if (promotion) { resetPromotion(true); renderSummary(); return; }
+    const current = overview, session = token, code = enteredCode();
+    const quote = billingQuote(catalog, selected('planSelect'), selected('billingCycle') as BillingCycle, current.capabilities);
+    if (!eligibleForCode(current, quote)) return;
+    if (!/^[A-Z0-9-]{3,32}$/.test(code)) {
+      setText('promotion-status', 'Enter 3–32 letters, numbers or hyphens.');
+      return;
+    }
+    const version = ++promoVersion;
+    checkingPromo = true;
+    setText('promotion-status', 'Checking discount…');
+    renderSummary();
+    try {
+      const data = await registrationRequest(apiUrl, '/api/v1/billing/promotion-preview', {
+        method: 'POST', headers: { Authorization: `Bearer ${session}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ planId: quote.id, commercialRevisionId: quote.commercialRevisionId,
+          billingCycle: quote.billingCycle, promotionCode: code }),
+      });
+      if (version !== promoVersion || current !== overview || session !== token ||
+          selected('planSelect') !== quote.id || selected('billingCycle') !== 'monthly' ||
+          enteredCode() !== code || pendingCheckout) return;
+      promotion = validatePromotionPreview(data, quote, current.tenant.id, code);
+      setText('promotion-status', `You save ${formatKes(promotion.discountMinor)} on this payment only. Regular monthly price ${formatKes(promotion.grossMinor)}.`);
+    } catch (error) {
+      if (version !== promoVersion || current !== overview || session !== token) return;
+      if (error instanceof RegistrationError && error.status === 401) return signIn();
+      setText('promotion-status', 'Code unavailable. Check it or clear it to pay the regular price.');
+    } finally {
+      if (version === promoVersion) { checkingPromo = false; renderSummary(); }
+    }
+  });
+
   function renderSummary() {
     const card = selected('paymentMethod') === 'card';
     document.getElementById('mpesa-phone-field')?.classList.toggle('hidden', card);
@@ -911,7 +982,14 @@ const plans = [
     const downgrade = isEligibleDowngrade(overview,quote.id,cycle);
     const downgradeRenewal=isDowngradeRenewal(overview,quote.id,cycle);
     const blockedSchedule=!!overview.subscription?.downgrade && !downgradeRenewal;
-    setText('summary-amount', upgrade ? 'Quote on review' : downgrade ? 'No payment now' : formatKes(quote.amountKesCents));
+    const eligible = eligibleForCode(overview, quote);
+    promoPanel.hidden = !eligible;
+    if (!eligible && (promotion || checkingPromo || promoInput.value)) resetPromotion(true);
+    promoInput.disabled = submitting || cancelling || refreshRequired || !!promotion;
+    promoApply.disabled = !eligible || submitting || cancelling || checkingPromo || refreshRequired || !enteredCode();
+    promoApply.textContent = promotion ? 'Remove' : 'Apply';
+    const due = promotion?.amountMinor ?? quote.amountKesCents;
+    setText('summary-amount', upgrade ? 'Quote on review' : downgrade ? 'No payment now' : formatKes(due));
     setText(
       'summary-amount-label',
       pendingCheckout ? 'Selected quote · not charged' : upgrade ? 'Prorated upgrade total' : downgrade ? 'Scheduled change' : cycle === 'annual' && overview.subscription?.status === 'active' && overview.subscription.billingCycle === 'monthly' ? 'Annual price before verified credit' : 'Total due now'
@@ -949,6 +1027,7 @@ const plans = [
       submitting ||
       cancelling ||
       refreshRequired ||
+      checkingPromo || (eligible && !!enteredCode() && !promotion) ||
       (!pendingCheckout && (overview.capabilities.canCheckout === false || approvalRequired || blockedSchedule));
     if (!submitting && !cancelling)
       setText(
@@ -961,7 +1040,7 @@ const plans = [
               ? 'Contact support to restore billing'
               : blockedSchedule ? 'Downgrade scheduled' : approvalRequired
                 ? 'Plan change requires approval'
-                : downgrade ? 'Schedule downgrade' : upgrade ? 'Review prorated upgrade' : `Pay ${formatKes(quote.amountKesCents)} with ${card ? 'card' : 'M-Pesa'}`
+                : downgrade ? 'Schedule downgrade' : upgrade ? 'Review prorated upgrade' : `Pay ${formatKes(due)} with ${card ? 'card' : 'M-Pesa'}`
       );
   }
 
@@ -1071,6 +1150,7 @@ const plans = [
   async function initialize() {
     if (loading || submitting || cancelling) return;
     loading = true;
+    resetPromotion(true);
     refreshRequired = false;
     nativeController?.abort();
     nativeController = null;
@@ -1403,7 +1483,10 @@ const plans = [
       invalid ? 'Enter a valid Kenyan mobile number (07, 01, 254 or +254).' : ''
     );
   });
-  form.addEventListener('change', renderSummary);
+  form.addEventListener('change', event => {
+    if (event.target instanceof HTMLInputElement && ['planSelect','billingCycle'].includes(event.target.name)) resetPromotion(true);
+    renderSummary();
+  });
   cancelBtn.addEventListener('click', async () => {
     const payment = pendingCheckout;
     const currentToken = token;
@@ -1479,6 +1562,7 @@ const plans = [
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (submitting || cancelling || refreshRequired || !catalog || !overview || !token) return;
+    if (checkingPromo || (enteredCode() && !promotion)) return;
     const currentCatalog = catalog;
     const currentOverview = overview;
     const currentToken = token;
@@ -1529,6 +1613,16 @@ const plans = [
           accountId,
         });
         let verifiedQuote = quote;
+        const reviewed = promotion;
+        if (reviewed) {
+          if (!eligibleForCode(currentOverview, quote)) throw new Error('Review your discount again.');
+          const confirmed = validatePromotionPreview(reviewed, quote, currentOverview.tenant.id, enteredCode());
+          verifiedQuote = { ...quote, amountKesCents: confirmed.amountMinor };
+          promoInput.disabled = true;
+          promoApply.disabled = true;
+        }
+        const checkoutPayload = reviewed ? { ...payload, billingCycle: 'monthly', promotionCode: reviewed.code,
+          promotionAmountMinor: reviewed.amountMinor } : payload;
         let upgradeAmount: number | undefined;
         if (isEligibleUpgrade(currentOverview, quote.id, quote.billingCycle)) {
           const held = readBillingCheckoutIntent(currentOverview.tenant.id);
@@ -1557,8 +1651,12 @@ const plans = [
         });
         setText('btn-label', 'Preparing secure checkout…');
         newRequestKey = !readBillingCheckoutIntent(currentOverview.tenant.id);
-        const checkoutIntent = await beginBillingCheckoutIntent(currentOverview.tenant.id, payload, undefined, upgradeAmount);
+        const checkoutIntent = await beginBillingCheckoutIntent(currentOverview.tenant.id, checkoutPayload, undefined, upgradeAmount);
         requestKey = checkoutIntent.key;
+        if (token !== currentToken || currentOverview !== overview || reviewed !== promotion) {
+          if (newRequestKey) clearBillingCheckoutIntent(requestKey);
+          throw new Error('Billing details changed. Refresh before checkout.');
+        }
         const response = await registrationRequest(apiUrl, '/api/v1/billing/checkout', {
           method: 'POST',
           headers: {
@@ -1566,7 +1664,7 @@ const plans = [
             Authorization: `Bearer ${currentToken}`,
             'Idempotency-Key': requestKey,
           },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(checkoutPayload),
         });
         const subscription = currentOverview.subscription;
         return validateBillingCheckout(response, verifiedQuote,
@@ -1608,9 +1706,10 @@ const plans = [
       if (
         requestKey &&
         error instanceof RegistrationError &&
-        ((newRequestKey && ([400, 401, 403, 404, 422].includes(error.status) || error.code === 'BILLING_PRICE_REVISION_CHANGED')) || error.code === 'BILLING_UPGRADE_UNAVAILABLE')
+        ((newRequestKey && ([400, 401, 403, 404, 422].includes(error.status) || ['BILLING_PRICE_REVISION_CHANGED','BILLING_PROMOTION_UNAVAILABLE'].includes(error.code))) || error.code === 'BILLING_UPGRADE_UNAVAILABLE')
       )
         clearBillingCheckoutIntent(requestKey);
+      if (error instanceof RegistrationError && ['BILLING_PRICE_REVISION_CHANGED','BILLING_PROMOTION_UNAVAILABLE'].includes(error.code)) resetPromotion();
       handleError(error, true);
       if (error instanceof Error && /phone number/.test(error.message)) phoneInput.focus();
     } finally {

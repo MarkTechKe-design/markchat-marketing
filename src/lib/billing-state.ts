@@ -150,6 +150,24 @@ export type BillingCheckout = Partial<Omit<DarajaPayment, 'provider'>> & {
   currency: 'KES';
 };
 
+export function validatePromotionPreview(
+  value: unknown, quote: BillingQuote, tenantId: string, code: string
+) {
+  const data = record(value);
+  if (!tenantId || data.tenantId !== tenantId || data.planId !== quote.id ||
+      quote.billingCycle !== 'monthly' || data.billingCycle !== quote.billingCycle ||
+      !quote.commercialRevisionId || data.commercialRevisionId !== quote.commercialRevisionId ||
+      !/^[A-Z0-9-]{3,32}$/.test(code) || data.code !== code ||
+      !positiveInteger(data.grossMinor) || data.grossMinor !== quote.amountKesCents ||
+      !positiveInteger(data.discountMinor) || !positiveInteger(data.amountMinor) ||
+      data.discountMinor !== data.grossMinor - data.amountMinor) {
+    throw new Error('The discount could not be verified. Refresh billing and try again.');
+  }
+  return { code, tenantId, planId: quote.id, commercialRevisionId: quote.commercialRevisionId,
+    billingCycle: quote.billingCycle, grossMinor: data.grossMinor,
+    discountMinor: data.discountMinor, amountMinor: data.amountMinor };
+}
+
 export function validateUpgradePreview(value: unknown, quote: BillingQuote, tenantId: string, sourcePlanId: string) {
   const data=record(value);
   if(data.tenantId!==tenantId||data.sourcePlanId!==sourcePlanId||data.targetPlanId!==quote.id||

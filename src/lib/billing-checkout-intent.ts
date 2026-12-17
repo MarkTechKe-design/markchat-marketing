@@ -44,7 +44,7 @@ export function readBillingCheckoutIntent(
 
 export async function beginBillingCheckoutIntent(
   tenantId: string,
-  payload: Record<string, string>,
+  payload: Record<string, string | number> & { promotionAmountMinor?: number },
   storage = browserStorage(),
   upgradeAmountMinor?: number
 ): Promise<BillingCheckoutIntent> {
@@ -52,10 +52,17 @@ export async function beginBillingCheckoutIntent(
     throw new Error(
       'Enable browser session storage before starting checkout so payment retries can be recovered safely.'
     );
+  const { promotionCode, promotionAmountMinor } = payload;
+  const promoted = promotionCode !== undefined || promotionAmountMinor !== undefined;
+  if (promoted && (typeof promotionCode !== 'string' || !/^[A-Z0-9-]{3,32}$/.test(promotionCode) ||
+      !Number.isSafeInteger(promotionAmountMinor) || Number(promotionAmountMinor) <= 0 ||
+      !payload.commercialRevisionId || payload.upgradeQuote || payload.billingCycle !== 'monthly')) {
+    throw new Error('Review the monthly promotion before checkout.');
+  }
   const selection = {
-    planId: payload.planId,
-    paymentMethod: payload.paymentMethod,
-    billingCycle: payload.billingCycle || 'monthly',
+    planId: String(payload.planId),
+    paymentMethod: String(payload.paymentMethod),
+    billingCycle: String(payload.billingCycle || 'monthly'),
   };
   const bytes = await crypto.subtle.digest(
     'SHA-256',
@@ -66,6 +73,7 @@ export async function beginBillingCheckoutIntent(
         phone: payload.phone || '',
         accountId: payload.account_id || '',
         ...(payload.commercialRevisionId ? { commercialRevisionId: payload.commercialRevisionId } : {}),
+        ...(promoted ? { promotionCode, promotionAmountMinor } : {}),
         ...(payload.upgradeQuote ? { upgradeQuote: payload.upgradeQuote, upgradeAmountMinor } : {}),
       })
     )
@@ -82,7 +90,7 @@ export async function beginBillingCheckoutIntent(
     return previous;
   }
   const intent: BillingCheckoutIntent = { tenantId, key: crypto.randomUUID(), fingerprint, reference: null, selection,
-    ...(payload.upgradeQuote && Number.isSafeInteger(upgradeAmountMinor) && upgradeAmountMinor!>0 ? {upgrade:{token:payload.upgradeQuote,amountMinor:upgradeAmountMinor!}} : {}) };
+    ...(typeof payload.upgradeQuote === 'string' && payload.upgradeQuote && Number.isSafeInteger(upgradeAmountMinor) && upgradeAmountMinor!>0 ? {upgrade:{token:payload.upgradeQuote,amountMinor:upgradeAmountMinor!}} : {}) };
   storage.setItem(STORAGE_KEY, JSON.stringify(intent));
   return intent;
 }
