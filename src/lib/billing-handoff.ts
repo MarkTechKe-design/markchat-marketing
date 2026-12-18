@@ -316,7 +316,9 @@ function browserContext(): BillingContext {
     crypto: window.crypto,
     fetcher: window.fetch.bind(window),
     now: Date.now,
-    navigate: (url) => window.location.assign(url),
+    // The transient source=core page starts a new exchange on every visit.
+    // Replace it so browser Back cannot replay it after a successful return.
+    navigate: (url) => window.location.replace(url),
     replaceUrl: (url) => window.history.replaceState(null, '', url),
   };
 }
