@@ -401,9 +401,15 @@ export function trialBillingNote(value: unknown): string {
       return 'Your trial has ended. A confirmed payment and workspace sync are required to restore access.';
     if (Number.isFinite(trial.hoursRemaining) && Number(trial.hoursRemaining) > 0) {
       const hours = Math.ceil(Number(trial.hoursRemaining));
-      return `Your trial has ${hours} ${hours === 1 ? 'hour' : 'hours'} remaining. This checkout is charged now; it does not schedule a later payment.`;
+      const days = Math.floor(hours / 24);
+      const rest = hours % 24;
+      const remaining = [
+        days ? `${days} ${days === 1 ? 'day' : 'days'}` : '',
+        rest ? `${rest} ${rest === 1 ? 'hour' : 'hours'}` : '',
+      ].filter(Boolean).join(' and ');
+      return `Your trial has ${remaining} remaining. If you pay today, you are charged now and keep your remaining trial time.`;
     }
-    return 'Your trial is active. This checkout is charged now; check your workspace for the current trial end time.';
+    return 'Your trial is active. If you pay today, you are charged now.';
   }
   return 'Your selected plan is activated after confirmed payment and workspace synchronization.';
 }

@@ -89,7 +89,9 @@ export async function cancelBillingCheckout(
 
 export type BillingOverview = {
   tenant: { id: string; name: string; chatwootAccountId: number | string | null };
+  recentPayments?: Array<{reference:string; createdAt:string; amountKesCents:number; status:string}>;
   subscription: {
+    reversibleScheduleId?: string | null;
     planId: string;
     status: string;
     billingCycle: string;
@@ -106,7 +108,7 @@ export type BillingOverview = {
     workspaceProvisioningStatus?: string;
     trialInfo: unknown;
   };
-  capabilities: BillingCapabilities & { canApplyPromotion?: boolean; canChangePlan?: boolean; canUpgrade?: boolean; canScheduleDowngrade?: boolean; canCheckout?: boolean; canScheduleCancellation?: boolean };
+  capabilities: BillingCapabilities & { trialPurchasePlans?: string[]; canApplyPromotion?: boolean; canChangePlan?: boolean; canUpgrade?: boolean; canScheduleDowngrade?: boolean; canCheckout?: boolean; canScheduleCancellation?: boolean };
 };
 
 export async function fetchBillingSubscription(

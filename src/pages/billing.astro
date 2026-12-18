@@ -19,25 +19,16 @@ const plans = [
   {
     id: 'starter',
     name: 'Starter',
-    price: '1,500',
-    seats: 3,
-    inboxes: '2',
     description: 'A focused home for your customer conversations.',
   },
   {
     id: 'growth',
     name: 'Growth',
-    price: '3,500',
-    seats: 10,
-    inboxes: '5',
     description: 'More room for your team and connected channels.',
   },
   {
     id: 'scale',
     name: 'Scale',
-    price: '5,000',
-    seats: 25,
-    inboxes: 'Unlimited',
     description: 'Capacity for bigger teams and busy operations.',
   },
 ];
@@ -54,6 +45,10 @@ const plans = [
     data-core-url={coreUrl}
     class="min-h-screen bg-slate-50 text-slate-900 transition-colors duration-200 dark:bg-[#0B1120] dark:text-slate-100"
   >
+    <style>
+      #billing-portal-container [hidden] { display: none !important; }
+      #billing-portal-container section { scroll-margin-top: 1.5rem; }
+    </style>
     <header class="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
       <div
         class="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
@@ -76,21 +71,28 @@ const plans = [
       </div>
     </header>
 
-    <main id="main-content" class="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-      <div class="mb-8 max-w-2xl">
-        <span
-          class="mb-4 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300"
-        >
-          <Icon name="lucide:credit-card" class="h-3.5 w-3.5" aria-hidden="true" />
-          Workspace billing
-        </span>
-        <h1 class="text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">
-          Plans and billing
-        </h1>
-        <p class="mt-3 max-w-xl text-base leading-relaxed text-slate-600 dark:text-slate-400">
-          Choose your workspace capacity, set your billing cycle, and pay securely in Kenyan
-          shillings.
-        </p>
+    <div class="mx-auto max-w-[1480px] px-4 py-6 sm:px-6 lg:px-8 min-[1200px]:grid min-[1200px]:grid-cols-[195px_minmax(0,1fr)] min-[1200px]:gap-8">
+      <nav aria-label="Billing sections" class="mb-6 self-start min-[1200px]:sticky min-[1200px]:top-8">
+        <p class="mb-3 hidden px-3 text-xs font-semibold uppercase tracking-wider text-slate-500 min-[1200px]:block">Workspace billing</p>
+        <div class="flex flex-wrap gap-1 text-sm font-medium min-[1200px]:flex-col">
+          {[
+            ['subscription-summary-card','Overview','lucide:layout-dashboard'],
+            ['billing-plans','Plans and pricing','lucide:layers'],
+            ['billing-methods','Payment methods','lucide:credit-card'],
+            ['billing-pending-payment','Payment status','lucide:clock'],
+            ['billing-history','Payment history','lucide:receipt'],
+          ].map(([id,label,icon]) => (
+            <a href={'#'+id} data-section={id} hidden={id==='billing-pending-payment'}
+              class="flex items-center gap-2 rounded-lg px-3 py-2.5 text-slate-600 hover:bg-blue-50 hover:text-blue-700 aria-current:bg-blue-50 aria-current:text-blue-700 dark:text-slate-300 dark:hover:bg-slate-800 dark:aria-current:bg-blue-950 dark:aria-current:text-blue-300">
+              <Icon name={icon} aria-hidden="true" class="h-4 w-4 shrink-0" />{label}
+            </a>
+          ))}
+        </div>
+      </nav>
+    <main id="main-content" class="min-w-0">
+      <div class="mb-6">
+        <h1 class="text-3xl font-bold tracking-tight">Plans and billing</h1>
+        <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Manage your subscription and review payments in Kenyan shillings.</p>
       </div>
 
       <section
@@ -123,6 +125,7 @@ const plans = [
             Checking your subscription and workspace access separately.
           </p>
           <button id="billing-schedule-cancellation" type="button" class="mt-3 hidden text-sm font-medium text-slate-600 underline dark:text-slate-300" disabled>Cancel at paid period end</button>
+          <button id="billing-withdraw" type="button" hidden disabled class="mt-3 font-semibold text-sm text-blue-700 underline dark:text-blue-300">Keep my current plan</button>
           <p id="billing-renewal-reminder" role="status" class="mt-2 text-sm text-slate-600 dark:text-slate-300"></p>
           <p id="billing-cancellation-status" role="status" class="mt-2 text-sm text-slate-600 dark:text-slate-300"></p>
         </div>
@@ -153,7 +156,7 @@ const plans = [
         class="mb-6 hidden rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-900 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"
       >
         <p class="font-semibold">Billing notice</p>
-        <p id="billing-error-message" class="mt-1 leading-relaxed"></p>
+        <p id="billing-error-message" class="mt-1 break-words leading-relaxed"></p>
         <div class="mt-3 flex flex-wrap gap-4">
           <button
             id="billing-reload-btn"
@@ -183,7 +186,7 @@ const plans = [
         <h2 id="billing-pending-heading" class="font-semibold">
           An existing payment needs confirmation
         </h2>
-        <p id="billing-pending-message" class="mt-1 leading-relaxed"></p>
+        <p id="billing-pending-message" class="mt-1 break-words leading-relaxed"></p>
         <div class="mt-3 flex flex-wrap items-center gap-4">
           <button
             id="billing-cancel-payment"
@@ -200,7 +203,7 @@ const plans = [
           <a
             id="billing-pending-receipt"
             class="rounded font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            >View payment receipt</a
+            >View payment details</a
           >
           <a
             id="billing-resume-payment"
@@ -217,9 +220,9 @@ const plans = [
       >
       </p>
       <div class="mb-6"><MpesaPrompt prefix="billing" /></div>
-      <form id="billing-form" class="grid grid-cols-1 items-start gap-7 lg:grid-cols-12 lg:gap-8">
+      <form hidden id="billing-form" class="grid grid-cols-1 items-start gap-7 lg:grid-cols-12 lg:gap-8">
         <div class="min-w-0 space-y-7 lg:col-span-7">
-          <section
+          <section id="billing-plans"
             class="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7 dark:border-slate-800 dark:bg-slate-900"
           >
             <div class="mb-6 flex items-center gap-3">
@@ -314,7 +317,7 @@ const plans = [
                             data-plan-price={plan.id}
                             class="block text-sm font-semibold sm:text-base"
                           >
-                            KES {plan.price}
+                            Checking price…
                           </span>
                           <span
                             data-plan-period={plan.id}
@@ -333,7 +336,7 @@ const plans = [
                             class="h-3.5 w-3.5 text-slate-400"
                             aria-hidden="true"
                           />
-                          <span data-plan-seats={plan.id}>{plan.seats} agent seats</span>
+                          <span data-plan-seats={plan.id}>Checking seats…</span>
                         </>
                       </span>
                       <span class="inline-flex items-center gap-1.5">
@@ -343,7 +346,7 @@ const plans = [
                             class="h-3.5 w-3.5 text-slate-400"
                             aria-hidden="true"
                           />
-                          <span data-plan-inboxes={plan.id}>{plan.inboxes} inboxes</span>
+                          <span data-plan-inboxes={plan.id}>Checking inboxes…</span>
                         </>
                       </span>
                     </div>
@@ -353,7 +356,7 @@ const plans = [
             </fieldset>
           </section>
 
-          <section
+          <section id="billing-methods"
             class="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7 dark:border-slate-800 dark:bg-slate-900"
           >
             <div class="mb-6 flex items-center gap-3">
@@ -491,7 +494,7 @@ const plans = [
                   class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400"
                   ><Icon name="lucide:layers" class="h-5 w-5" aria-hidden="true" /></span
                 ><div>
-                  <p id="summary-plan" class="text-base font-semibold">Growth plan</p><p
+                  <p id="summary-plan" class="text-base font-semibold">Checking plan…</p><p
                     class="mt-0.5 text-xs text-slate-500 dark:text-slate-400"
                   >
                     MarkChat Core workspace
@@ -504,7 +507,7 @@ const plans = [
                     id="summary-seats"
                     class="font-medium"
                   >
-                    10 seats
+                    —
                   </dd>
                 </div>
                 <div class="flex items-center justify-between gap-4">
@@ -512,7 +515,7 @@ const plans = [
                     id="summary-inboxes"
                     class="font-medium"
                   >
-                    5 inboxes
+                    —
                   </dd>
                 </div>
                 <div class="flex items-center justify-between gap-4">
@@ -572,8 +575,7 @@ const plans = [
                 id="summary-approval-note"
                 class="mb-4 hidden text-xs leading-relaxed text-amber-800 dark:text-amber-300"
               >
-                Plan changes require MarkChat Super Admin approval. Selecting a plan does not change
-                your current subscription.
+                This change is unavailable for the selected plan and billing cycle.
               </p>
               <button
                 type="submit"
@@ -625,7 +627,13 @@ const plans = [
           checkout.
         </p></noscript
       >
+      <section id="billing-history" aria-labelledby="history-heading" class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+        <h2 id="history-heading" class="font-semibold">Payment history</h2>
+        <p id="history-message" class="mt-1 text-sm text-slate-500" role="status">Checking recent payments…</p>
+        <ul id="history-list" class="mt-3 divide-y divide-slate-200 text-sm dark:divide-slate-700"></ul>
+      </section>
     </main>
+    </div>
     <footer
       class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 border-t border-slate-200 px-4 py-6 text-xs text-slate-500 sm:px-6 lg:px-8 dark:border-slate-800 dark:text-slate-400"
     >
@@ -851,7 +859,7 @@ const plans = [
         error.code.includes('MISMATCH') || /another|mismatch|match/i.test(error.message)
           ? 'This customer session does not match the requested workspace. Reconnect that workspace to continue securely.'
           : checkout && error.code === 'FORBIDDEN'
-            ? 'Plan upgrades require MarkChat Super Admin approval. Your current plan has not changed and no upgrade payment was taken.'
+            ? 'This change is unavailable for your subscription. Refresh Billing to check your options.'
             : error.message ||
               'This action is not available for this workspace. Contact your workspace administrator or MarkChat support.'
       );
@@ -866,6 +874,61 @@ const plans = [
   }
   function selected(name: string): string {
     return (form.querySelector(`input[name="${name}"]:checked`) as HTMLInputElement)?.value || '';
+  }
+  const withdraw = document.getElementById('billing-withdraw') as HTMLButtonElement;
+  const historyList = document.getElementById('history-list')!;
+  const links = document.querySelectorAll<HTMLAnchorElement>('nav a[data-section]');
+  function updateNavigation() {
+    let active = 'subscription-summary-card';
+    for (const link of links) {
+      const id = link.dataset.section!;
+      const target = document.getElementById(id)!;
+      link.hidden = id === 'billing-pending-payment' ? !pendingCheckout :
+        !!pendingCheckout && ['billing-plans','billing-methods'].includes(id);
+      const rect = target.getBoundingClientRect();
+      if (!link.hidden && rect.height && (rect.top <= 100 || (rect.top < innerHeight && innerHeight+scrollY >= document.documentElement.scrollHeight-2))) active = id;
+    }
+    for (const link of links) {
+      if (link.dataset.section === active) link.setAttribute('aria-current','location');
+      else link.removeAttribute('aria-current');
+    }
+  }
+  window.addEventListener('scroll',updateNavigation,{passive:true});
+  window.addEventListener('resize',updateNavigation);
+  function renderHistory(current: BillingOverview) {
+    historyList.replaceChildren();
+    const payments = current.recentPayments;
+    if (!Array.isArray(payments)) {
+      setText('history-message','Payment history is currently unavailable.');
+      return;
+    }
+    for (const entry of payments.slice(0,10)) {
+      if (!entry || !/^[a-zA-Z0-9_-]{8,100}$/.test(entry.reference) ||
+          !Number.isSafeInteger(entry.amountKesCents) || entry.amountKesCents < 0 ||
+          !Number.isFinite(Date.parse(entry.createdAt))) continue;
+      const item = document.createElement('li');
+      item.className = 'flex flex-wrap items-center justify-between gap-3 py-3';
+      const info = document.createElement('span');
+      const title = entry.status === 'under_review' ? 'Under review' :
+        entry.status === 'success' ? 'Paid' : entry.status === 'failed' ? 'Failed' :
+        entry.status === 'pending' ? 'Pending' : 'Check status';
+      info.textContent = [new Date(entry.createdAt).toLocaleDateString('en-KE',{timeZone:'Africa/Nairobi',day:'numeric',month:'short',year:'numeric'}),formatKes(entry.amountKesCents),title].join(' · ');
+      const link = document.createElement('a');
+      link.href = '/billing/return?reference='+encodeURIComponent(entry.reference);
+      link.className = 'text-sm font-semibold text-blue-700 underline dark:text-blue-300';
+      link.textContent = entry.status === 'success' ? 'View receipt' : 'View details';
+      link.setAttribute('aria-label',link.textContent+' for '+info.textContent+' ending '+entry.reference.slice(-6));
+      item.append(info,link);
+      historyList.appendChild(item);
+    }
+    setText('history-message',historyList.childElementCount ? 'Up to 10 recent workspace payments.' :
+      payments.length ? 'Payment history is currently unavailable.' : 'No workspace payments yet.');
+  }
+  function canBuyFromTrial(current: BillingOverview, planId:string) {
+    return current.subscription?.status === 'trial' && current.capabilities.canCheckout === true &&
+      Array.isArray(current.capabilities.trialPurchasePlans) &&
+      current.capabilities.trialPurchasePlans.includes(planId) &&
+      !!catalog?.plans.some(plan => plan.id === planId && plan.commercialRevisionId);
   }
   function isEligibleUpgrade(current: BillingOverview, planId: string, cycle: string) {
     const rank=['starter','growth','scale'];
@@ -1012,16 +1075,20 @@ const plans = [
     const saving = document.getElementById('summary-saving-row');
     saving?.classList.toggle('hidden', cycle !== 'annual');
     saving?.classList.toggle('flex', cycle === 'annual');
-    document
-      .getElementById('summary-approval-note')
-      ?.classList.toggle(
-        'hidden',
-        overview.capabilities.canChangePlan !== false || quote.id === overview.subscription?.planId || upgrade || downgrade || downgradeRenewal
-      );
-    const approvalRequired =
-      !!overview.subscription &&
-      overview.capabilities.canChangePlan !== true &&
-      quote.id !== overview.subscription.planId && !upgrade && !downgrade && !downgradeRenewal;
+    const changed = !!overview.subscription && quote.id !== overview.subscription.planId;
+    const cycleConflict = overview.subscription?.status === 'active' &&
+      overview.subscription.billingCycle !== cycle && (changed || cycle === 'monthly');
+    const approvalRequired = !!cycleConflict || (changed && overview.capabilities.canChangePlan !== true &&
+      !canBuyFromTrial(overview,quote.id) && !upgrade && !downgrade && !downgradeRenewal);
+    const note = document.getElementById('summary-approval-note')!;
+    note.classList.toggle('hidden', !approvalRequired || !!pendingCheckout);
+    note.textContent = cycleConflict
+      ? 'Keep your current billing cycle to change plans. Monthly billing cannot replace an active annual term.'
+      : 'This option is unavailable for your current subscription. Choose your current plan or contact support.';
+    if (approvalRequired || blockedSchedule || overview.capabilities.canCheckout === false) {
+      setText('summary-amount-label','Plan price');
+      setText('summary-checkout-note','No new payment can be started for this selection.');
+    }
     checkoutBtn.type = pendingCheckout ? 'button' : 'submit';
     checkoutBtn.disabled =
       submitting ||
@@ -1039,14 +1106,17 @@ const plans = [
             : overview.capabilities.canCheckout === false
               ? 'Contact support to restore billing'
               : blockedSchedule ? 'Downgrade scheduled' : approvalRequired
-                ? 'Plan change requires approval'
+                ? 'Choose another option'
                 : downgrade ? 'Schedule downgrade' : upgrade ? 'Review prorated upgrade' : `Pay ${formatKes(due)} with ${card ? 'card' : 'M-Pesa'}`
       );
   }
 
   function renderPendingBanner() {
     const payment = pendingCheckout;
+    form.hidden = !!payment;
+    form.inert = !!payment;
     document.getElementById('billing-pending-payment')?.classList.toggle('hidden', !payment);
+    updateNavigation();
     const resume = document.getElementById('billing-resume-payment') as HTMLAnchorElement;
     resume.classList.add('hidden');
     resume.removeAttribute('href');
@@ -1058,20 +1128,29 @@ const plans = [
         payment.requiresReconciliation
     );
     cancelBtn.disabled = cancelling || submitting || refreshRequired;
-    if (!payment) return;
+    if (!payment) {
+      receiptLink.removeAttribute('href');
+      setText('billing-pending-message','');
+      return;
+    }
+    cancellationButton.classList.add('hidden');
+    withdraw.hidden = true;
+    receiptLink.textContent = payment.status === 'success' && !payment.requiresReconciliation ? 'View receipt' : 'View payment details';
     receiptLink.href = '/billing/return?reference=' + encodeURIComponent(payment.reference);
     setText(
       'billing-pending-heading',
       payment.requiresReconciliation
-        ? 'Payment needs confirmation or support review'
+        ? payment.status === 'success' ? 'Payment received and awaiting review' : 'Payment awaiting confirmation'
         : 'Existing payment'
     );
     setText(
       'billing-pending-message',
       `Reference ${payment.reference} · ${formatKes(payment.amountKesCents)} · ${payment.planId} · ${payment.billingCycle} · ${payment.paymentMethod === 'card' ? 'Paystack card' : 'M-Pesa'}. ` +
         (payment.requiresReconciliation
-          ? 'Keep this reference and do not pay again until this payment is reviewed.'
-          : 'Changing the quote below does not change this payment. Local cancellation does not cancel a provider payment already authorized.')
+          ? payment.status === 'success'
+            ? 'Support must match this payment to your subscription. Do not pay again.'
+            : 'Refresh the status or contact support with this reference. Do not pay again.'
+          : 'Review this payment before starting another. Cancelling locally cannot reverse a payment already authorized.')
     );
     if (
       payment.authorizationUrl &&
@@ -1098,7 +1177,7 @@ const plans = [
         );
         setText(
           'billing-upgrade-description',
-          'Your requested plan is selected below. Eligible paid upgrades are reviewed before payment; other plan changes require approval.'
+          'Review the selected plan and payment details below. Your subscription stays unchanged until payment is confirmed.'
         );
       }
     }
@@ -1173,6 +1252,15 @@ const plans = [
     catalog = null;
     overview = null;
     pendingCheckout = null;
+    historyList.replaceChildren();
+    document.getElementById('billing-pending-payment')?.classList.add('hidden');
+    receiptLink.removeAttribute('href');
+    setText('billing-pending-message','');
+    setText('history-message','Checking recent payments…');
+    withdraw.hidden = true;
+    withdraw.disabled = true;
+    form.hidden = true;
+    form.inert = true;
     cancellationButton.disabled = true;
     cancellationButton.classList.add('hidden');
     setText('billing-cancellation-status', '');
@@ -1213,6 +1301,11 @@ const plans = [
       }
       if (!selected('planSelect')) selectInput('planSelect', catalog.plans[0].id);
       pendingCheckout = await recoverCheckout(current, token);
+      renderHistory(current);
+      if (!intent.get('plan') && current.subscription && catalog.plans.some(p=>p.id===current.subscription?.planId))
+        selectInput('planSelect',current.subscription.planId);
+      if (!intent.get('interval') && current.subscription?.billingCycle === 'annual' && supportsAnnualBilling(catalog,current.capabilities))
+        selectInput('billingCycle','annual');
       const savedIntent = readBillingCheckoutIntent(current.tenant.id);
       const version = preferenceVersion;
       const preferenceToken = token;
@@ -1267,6 +1360,11 @@ const plans = [
       const reminder=current.subscription?.renewalReminder;
       if(reminder&&Number.isFinite(Date.parse(reminder.dueAt))&&Date.parse(reminder.dueAt)===Date.parse(current.subscription?.currentPeriodEnd||'')&&Date.parse(reminder.dueAt)>Date.now())
         setText('billing-renewal-reminder','Your paid period ends '+new Date(reminder.dueAt).toLocaleDateString('en-KE')+'. Renew manually to maintain uninterrupted access.');
+      if (current.subscription?.reversibleScheduleId && !pendingCheckout) {
+        withdraw.hidden = false;
+        withdraw.disabled = false;
+        withdraw.textContent = current.subscription.cancellationScheduledFor ? 'Withdraw cancellation' : 'Withdraw downgrade';
+      }
       const scheduled = current.subscription?.cancellationScheduledFor;
       if (scheduled && Number.isFinite(Date.parse(scheduled))) {
         setText('billing-cancellation-status', 'Cancellation scheduled for ' + new Date(scheduled).toLocaleDateString('en-KE') +
@@ -1282,15 +1380,15 @@ const plans = [
         cancellationButton.disabled = false;
       }
 
-      const readiness =
-        workspaceReadinessMessage(current.entitlements.workspaceProvisioningStatus) ||
+      const readiness = current.entitlements.accessAllowed && current.entitlements.coreSyncStatus === 'synced'
+        ? 'Your workspace is ready.' : workspaceReadinessMessage(current.entitlements.workspaceProvisioningStatus) ||
         (current.entitlements.accessAllowed
           ? 'Your billing access is authorized. Workspace launch is verified separately.'
           : 'Workspace access awaits billing or activation.');
       setText(
         'current-plan-expiry-text',
         validDate
-          ? `Current period ends ${date.toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })}. ${readiness}`
+          ? `${current.subscription?.status === 'trial' ? 'Trial' : 'Current period'} ends ${date.toLocaleDateString('en-KE', { timeZone: 'Africa/Nairobi', day: 'numeric', month: 'short', year: 'numeric' })}. ${readiness}`
           : readiness
       );
       for (const badge of document.querySelectorAll<HTMLElement>('[data-current-plan]'))
@@ -1318,12 +1416,6 @@ const plans = [
         showError(
           'Annual billing is not available on this billing service. Monthly is selected; review the amount before continuing.'
         );
-      document
-        .getElementById('billing-pending-payment')
-        ?.classList.toggle('hidden', !pendingCheckout);
-      const resumePayment = document.getElementById('billing-resume-payment') as HTMLAnchorElement;
-      resumePayment.classList.add('hidden');
-      resumePayment.removeAttribute('href');
       const heldSelection = !pendingCheckout ? savedIntent?.selection : null;
       if (heldSelection) {
         if (catalog.plans.some((plan) => plan.id === heldSelection.planId)) selectInput('planSelect', heldSelection.planId);
@@ -1332,29 +1424,6 @@ const plans = [
       }
       if (pendingCheckout) {
         document.getElementById('billing-upgrade-context')?.classList.add('hidden');
-        setText(
-          'billing-pending-heading',
-          pendingCheckout.status === 'success' && pendingCheckout.requiresReconciliation
-            ? 'Payment received. Support reconciliation is needed.'
-            : pendingCheckout.status === 'pending'
-              ? 'Continue your existing payment'
-              : 'Your earlier payment has an update'
-        );
-        setText(
-          'billing-pending-message',
-          pendingCheckout.status === 'success' && pendingCheckout.requiresReconciliation
-            ? `Reference ${pendingCheckout.reference} · ${formatKes(pendingCheckout.amountKesCents)} received. ${pendingCheckout.reconciliationReason === 'subscription_changed' ? 'Your workspace plan changed after checkout began. ' : ''}MarkChat support must reconcile this payment with your plan. Open the receipt below and do not pay again.`
-            : `Reference ${pendingCheckout.reference} · ${formatKes(pendingCheckout.amountKesCents)}. Review this payment before starting a new one. Your selected checkout is preserved.`
-        );
-        if (pendingCheckout.status === 'success' && pendingCheckout.requiresReconciliation)
-          setText(
-            'summary-trial-note',
-            'Your payment has been received. Support must reconcile it with your workspace plan before this receipt can enable launch. Do not pay again while this payment is under review.'
-          );
-        if (pendingCheckout.authorizationUrl && current.capabilities.canCheckout !== false) {
-          resumePayment.href = pendingCheckout.authorizationUrl;
-          resumePayment.classList.remove('hidden');
-        }
       } else if (savedIntent) {
         showError(
           'An earlier checkout response was not confirmed. The same plan and payment method are restored. Re-enter the same M-Pesa number if needed, then continue to safely retry that request.'
@@ -1380,6 +1449,8 @@ const plans = [
         'hidden',
         !new URLSearchParams(window.location.search).get('account_id')
       );
+      historyList.replaceChildren();
+      setText('history-message','Reconnect your workspace to view recent payments.');
       setText('current-plan-name', 'Workspace could not be confirmed');
       setText('current-plan-status-badge', 'Verification needed');
       setText('btn-label', 'Verify workspace to continue');
@@ -1562,7 +1633,7 @@ const plans = [
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (submitting || cancelling || refreshRequired || !catalog || !overview || !token) return;
-    if (checkingPromo || (enteredCode() && !promotion)) return;
+    if (checkoutBtn.disabled || checkingPromo || (enteredCode() && !promotion)) return;
     const currentCatalog = catalog;
     const currentOverview = overview;
     const currentToken = token;
@@ -1572,7 +1643,7 @@ const plans = [
       (currentOverview.capabilities.canCheckout === false ||
         (currentOverview.subscription &&
           currentOverview.capabilities.canChangePlan !== true &&
-          selected('planSelect') !== currentOverview.subscription.planId && !isEligibleUpgrade(currentOverview, selected('planSelect'), selected('billingCycle')) && !isEligibleDowngrade(currentOverview, selected('planSelect'), selected('billingCycle')) && !isDowngradeRenewal(currentOverview,selected('planSelect'),selected('billingCycle'))))
+          selected('planSelect') !== currentOverview.subscription.planId && !canBuyFromTrial(currentOverview,selected('planSelect')) && !isEligibleUpgrade(currentOverview, selected('planSelect'), selected('billingCycle')) && !isEligibleDowngrade(currentOverview, selected('planSelect'), selected('billingCycle')) && !isDowngradeRenewal(currentOverview,selected('planSelect'),selected('billingCycle'))))
     )
       return;
     document.getElementById('billing-error-box')?.classList.add('hidden');
@@ -1725,20 +1796,42 @@ const plans = [
       }
     }
   });
+  withdraw.addEventListener('click',async()=>{
+    const scheduleId=overview?.subscription?.reversibleScheduleId;
+    if (!scheduleId || !token || pendingCheckout || loading || submitting || cancelling || refreshRequired || withdraw.disabled) return;
+    if (!window.confirm(withdraw.textContent+'? Your current paid term will stay unchanged. No payment will be taken.')) return;
+    const session=token;
+    cancelling=true;
+    withdraw.disabled=true;
+    checkoutBtn.disabled=true;
+    try {
+      await registrationRequest(apiUrl,'/api/v1/billing/subscription/withdraw-schedule',{
+        method:'POST',headers:{Authorization:'Bearer '+session,'Content-Type':'application/json'},
+        body:JSON.stringify({confirm:true,scheduleId}),
+      });
+    } catch {
+      refreshRequired=true;
+      showError('We could not confirm the change. Refresh Billing before trying again.');
+    } finally { cancelling=false; }
+    if (!refreshRequired && token===session) await initialize();
+  });
   cancellationButton.addEventListener('click', async () => {
-    if (!token || !overview || cancellationButton.disabled || pendingCheckout || submitting || cancelling) return;
+    if (!token || !overview || cancellationButton.disabled || pendingCheckout || submitting || cancelling || refreshRequired) return;
     if (!window.confirm('Cancel at the end of your current paid period? Workspace access will be withdrawn at that boundary. No automatic refund or charge will be made.')) return;
     const activeToken = token;
     const activeOverview = overview;
     cancellationButton.disabled = true;
+    cancelling = true;
     checkoutBtn.disabled = true;
     try {
       await registrationRequest(apiUrl, '/api/v1/billing/subscription/cancel-at-renewal', {
         method: 'POST', headers: {Authorization: `Bearer ${activeToken}`, 'Content-Type':'application/json'},
         body: JSON.stringify({ confirm: true }),
       });
+      cancelling = false;
       if (token === activeToken && overview === activeOverview) await initialize();
     } catch (error) {
+      cancelling = false;
       if (token === activeToken && overview === activeOverview) {
         handleError(error);
         // Never assume cancellation failed after a network interruption.

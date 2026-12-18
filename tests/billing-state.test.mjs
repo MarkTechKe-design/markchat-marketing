@@ -509,3 +509,9 @@ test('reviewed upgrade binds exact tenant, revision, cadence, target and price',
     {expiresAt:new Date(0).toISOString()},{upgradeQuote:'invalid'}])
     assert.throws(()=>validateUpgradePreview({...response,...change},quote,'tenant-a','starter'),/verified/);
 });
+
+test('long trials use days and hours without promising a deferred payment', () => {
+  assert.match(trialBillingNote({isTrial:true,hoursRemaining:671}), /27 days and 23 hours/);
+  assert.match(trialBillingNote({isTrial:true,hoursRemaining:24}), /1 day remaining/);
+  assert.match(trialBillingNote({isTrial:true,hoursRemaining:25}), /1 day and 1 hour remaining/);
+});

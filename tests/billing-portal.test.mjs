@@ -137,3 +137,13 @@ describe('Batch 9: Paystack Billing Portal & Payment Return Integration', () => 
     assert.ok(!src.includes('required === pending?.purpose'));
   });
 });
+
+test('customer billing has working section targets, live prices and guarded actions', () => {
+  const html = fs.readFileSync(path.join(marketingRoot, 'dist/billing/index.html'), 'utf8');
+  for (const id of ['subscription-summary-card','billing-methods','billing-plans','billing-history','billing-pending-payment']) {
+    assert.ok(html.includes('href="#'+id+'"'));
+    assert.equal(html.split('id="'+id+'"').length,2);
+  }
+  assert.match(html, /id="billing-withdraw"/);
+  assert.doesNotMatch(html, /Super Admin approval|KES (1,500|3,500|5,000)/);
+});
