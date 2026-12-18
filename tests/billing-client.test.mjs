@@ -326,3 +326,47 @@ test('cancellation validates the reference and explicit server abandonment', asy
     /network lost/
   );
 });
+
+test('return from Core billing rechecks the account and opens its dashboard without a new login', async () => {
+  const { fetchBillingReturn } = await import('../src/lib/billing-client.ts');
+  for (const [origin, page] of [
+    ['http://localhost:8088', 'http://localhost:4321'],
+    ['https://app.markchat.co.ke', 'https://markchat.co.ke'],
+  ]) {
+    const calls = [];
+    const url = await fetchBillingReturn('https://cp.example', 'active', '42', origin, page,
+      async (url, init) => {
+        calls.push(url);
+        assert.equal(init.headers.Authorization, 'Bearer active');
+        return response(overview);
+      });
+    assert.deepEqual(calls, ['https://cp.example/api/v1/billing/subscription?account_id=42']);
+    assert.equal(url, origin + '/app/accounts/42/dashboard');
+  }
+});
+
+test('billing return rejects wrong accounts, raw Rails, unsafe destinations and unready access', async () => {
+  const { fetchBillingReturn } = await import('../src/lib/billing-client.ts');
+  const core = 'http://localhost:8088';
+  const attempt = (id, origin, data) => fetchBillingReturn('https://cp.example','active',id,origin,
+    'http://localhost:4321',async () => response(data));
+  for (const origin of ['http://localhost:3000','https://evil.example',core+'/app/login',core+'?next=evil']) {
+    await assert.rejects(attempt('42',origin,overview), /gateway/);
+  }
+  await assert.rejects(attempt('43',core,overview), /another workspace/);
+  await assert.rejects(attempt('../billing',core,overview), /gateway/);
+  for (const change of [{ accessAllowed: false }, { coreSyncStatus: 'pending' },
+    { workspaceProvisioningStatus: 'recovery_required' }]) {
+    await assert.rejects(attempt('42',core,{...overview,entitlements:{...overview.entitlements,...change}}), /access/);
+  }
+});
+
+test('direct billing without a Core selector keeps the authenticated SSO launch', async () => {
+  const { fetchBillingReturn } = await import('../src/lib/billing-client.ts');
+  const url = 'https://app.markchat.co.ke/app/login?token=verified';
+  assert.equal(await fetchBillingReturn('https://cp.example','active',null,'','https://markchat.co.ke',
+    async path => {
+      assert.equal(path,'https://cp.example/api/v1/auth/sso');
+      return response({url});
+    }), url);
+});
