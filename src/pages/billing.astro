@@ -651,7 +651,7 @@ const plans = [
   import {
     fetchBillingSubscription,
     fetchDarajaPaymentStatus,
-    fetchWorkspaceDestination,
+    fetchBillingReturn,
     resolveBillingCheckout,
     fetchExistingBillingCheckout,
     cancelBillingCheckout,
@@ -1748,14 +1748,25 @@ const plans = [
     }
   });
   backBtn.addEventListener('click', async () => {
-    if (!token || backBtn.disabled) return;
+    if (!token || !overview || loading || backBtn.disabled) return;
+    const activeToken = token;
+    const activeOverview = overview;
     backBtn.disabled = true;
     try {
-      window.location.assign(await fetchWorkspaceDestination(apiUrl, token));
+      const destination = await fetchBillingReturn(
+        apiUrl, activeToken, accountId, container?.dataset.coreUrl || '', window.location.origin
+      );
+      if (activeToken !== token || activeOverview !== overview || loading) return;
+      window.location.replace(destination);
     } catch (error) {
-      handleError(error);
-    } finally {
+      if (activeToken !== token || activeOverview !== overview || loading) return;
       backBtn.disabled = false;
+      if (accountId && error instanceof RegistrationError && error.status === 401) {
+        showError('Your billing session expired. Reconnect your workspace to continue.');
+        reconnectBtn.classList.remove('hidden');
+        return;
+      }
+      handleError(error);
     }
   });
   document.getElementById('billing-refresh-payment')?.addEventListener('click', () => {
