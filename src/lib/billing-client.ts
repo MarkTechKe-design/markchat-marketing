@@ -1,3 +1,4 @@
+import { safeCoreBillingOrigin } from './billing-handoff.ts';
 import { parseDarajaPayment, type DarajaPayment } from './daraja-checkout.ts';
 import { safeSsoRedirect } from './customer-session.ts';
 import { RegistrationError, registrationRequest } from './registration-client.ts';
@@ -169,6 +170,30 @@ export async function fetchWorkspaceDestination(
   if (!url)
     throw new Error('A safe workspace destination was not received. Please try opening it again.');
   return url;
+}
+
+/** An account-bound return reuses the Core browser session. The gateway
+ * independently checks its cookie, membership and entitlement at navigation.
+ * Never derive the destination from a return URL or replay the login handoff. */
+export async function fetchBillingReturn(
+  apiUrl: string,
+  token: string,
+  accountId: string | null,
+  coreUrl: string,
+  pageOrigin: string,
+  fetcher: typeof fetch = fetch
+): Promise<string> {
+  if (accountId === null) return fetchWorkspaceDestination(apiUrl, token, fetcher, pageOrigin);
+  const origin = safeCoreBillingOrigin(coreUrl, pageOrigin);
+  if (!origin || new URL(origin).port === '3000' ||
+      !/^[1-9][0-9]{0,9}$/.test(accountId) || Number(accountId) > 2147483647)
+    throw new Error('The workspace gateway could not be verified. Reopen Billing from your workspace.');
+  const { entitlements } = await fetchBillingSubscription(apiUrl, token, accountId, fetcher);
+  if (!entitlements.accessAllowed || entitlements.coreSyncStatus !== 'synced' ||
+      (entitlements.workspaceProvisioningStatus !== undefined &&
+       entitlements.workspaceProvisioningStatus !== 'ready_to_verify'))
+    throw new Error('Workspace access is restricted or still syncing. Refresh billing details before trying again.');
+  return origin + '/app/accounts/' + accountId + '/dashboard';
 }
 
 /** Keep the verified receipt's identity when refreshing its short-lived SSO URL. */
