@@ -147,3 +147,14 @@ test('customer billing has working section targets, live prices and guarded acti
   assert.match(html, /id="billing-withdraw"/);
   assert.doesNotMatch(html, /Super Admin approval|KES (1,500|3,500|5,000)/);
 });
+
+test('workspace details stay in billing while provider callbacks retain the return page', () => {
+  const html = fs.readFileSync(path.join(marketingRoot, 'dist/billing/index.html'), 'utf8');
+  const src = fs.readFileSync(path.join(marketingRoot, 'src/pages/billing.astro'), 'utf8');
+  assert.match(html, /<dialog[^>]*id="billing-payment-details"[^>]*aria-labelledby="payment-details-heading"/);
+  assert.match(html, /<button[^>]*aria-controls="billing-payment-details"[^>]*id="billing-pending-receipt"/);
+  assert.match(src, /showDetails\(entry.reference\)/);
+  assert.match(src, /showDetails\(pendingCheckout.reference\)/);
+  assert.doesNotMatch(src, /receiptLink.href|link.href = '\/billing\/return/);
+  assert.match(src, /callbackUrl: .*\/billing\/return/);
+});

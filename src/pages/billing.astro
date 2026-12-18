@@ -200,10 +200,10 @@ const plans = [
             class="cursor-pointer rounded font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             >Refresh payment status</button
           >
-          <a
+          <button type="button" aria-haspopup="dialog" aria-controls="billing-payment-details"
             id="billing-pending-receipt"
             class="rounded font-semibold underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            >View payment details</a
+            >View payment details</button
           >
           <a
             id="billing-resume-payment"
@@ -632,6 +632,16 @@ const plans = [
         <p id="history-message" class="mt-1 text-sm text-slate-500" role="status">Checking recent payments…</p>
         <ul id="history-list" class="mt-3 divide-y divide-slate-200 text-sm dark:divide-slate-700"></ul>
       </section>
+      <dialog id="billing-payment-details" aria-labelledby="payment-details-heading"
+        class="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-6 text-slate-900 shadow-xl backdrop:bg-slate-950/50 dark:bg-slate-900 dark:text-slate-100">
+        <h2 id="payment-details-heading" class="text-xl font-semibold">Payment details</h2>
+        <dl id="payment-fields" class="my-4 space-y-3 text-sm"></dl>
+        <p id="payment-guidance" class="text-sm leading-6"></p>
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-4 text-sm font-semibold">
+          <a href="mailto:hello@markchat.co.ke" class="underline">Contact support</a>
+          <button id="payment-close" type="button" autofocus class="rounded-lg bg-blue-700 px-4 py-2 text-white">Back to billing</button>
+        </div>
+      </dialog>
     </main>
     </div>
     <footer
@@ -727,7 +737,7 @@ const plans = [
   let cancelling = false;
   let refreshRequired = false;
   const cancelBtn = document.getElementById('billing-cancel-payment') as HTMLButtonElement;
-  const receiptLink = document.getElementById('billing-pending-receipt') as HTMLAnchorElement;
+  const receiptLink = document.getElementById('billing-pending-receipt') as HTMLButtonElement;
   let pendingCheckout: ExistingBillingCheckout | null = null;
   let nativePayment: DarajaPayment | null = null;
   let nativeController: AbortController | null = null;
@@ -895,6 +905,63 @@ const plans = [
   }
   window.addEventListener('scroll',updateNavigation,{passive:true});
   window.addEventListener('resize',updateNavigation);
+  const details = document.getElementById('billing-payment-details') as HTMLDialogElement;
+  const fields = document.getElementById('payment-fields')!;
+  function clearDetails() {
+    if (details.open) details.close();
+    fields.replaceChildren();
+    setText('payment-guidance', '');
+  }
+  document.getElementById('payment-close')!.addEventListener('click', clearDetails);
+  details.addEventListener('close', () => { if (!details.open) clearDetails(); });
+  function paymentStatus(status: string) {
+    return status === 'under_review' ? 'Under review' : status === 'success' ? 'Paid' :
+      status === 'failed' ? 'Failed' : status === 'pending' ? 'Pending' :
+      status === 'abandoned' ? 'Abandoned' : 'Check status';
+  }
+  function showDetails(reference: string) {
+    if (!overview || loading || submitting || cancelling || refreshRequired) return;
+    const active = pendingCheckout?.reference === reference ? pendingCheckout : null;
+    const record = overview.recentPayments?.find(row => row?.reference === reference);
+    const payment = active ?? record;
+    if (!payment) return;
+    const review = active?.requiresReconciliation || record?.status === 'under_review';
+    const status = review ? 'under_review' : payment.status;
+    const paid = status === 'success';
+    setText('payment-details-heading', paid ? 'Payment receipt' : 'Payment details');
+    fields.replaceChildren();
+    function field(label: string, value: string) {
+      const group = document.createElement('div');
+      const name = document.createElement('dt');
+      name.className = 'text-slate-500 dark:text-slate-400';
+      name.textContent = label;
+      const content = document.createElement('dd');
+      content.className = 'break-all font-medium';
+      content.textContent = value;
+      group.append(name, content);
+      fields.append(group);
+    }
+    field('Amount', formatKes(payment.amountKesCents));
+    field('Status', review && active?.status === 'success' ? 'Received, awaiting review' : paymentStatus(status));
+    if (record && Number.isFinite(Date.parse(record.createdAt))) {
+      field('Created', new Date(record.createdAt).toLocaleString('en-KE', {
+        timeZone: 'Africa/Nairobi', dateStyle: 'medium', timeStyle: 'short'
+      }) + ' EAT');
+    }
+    if (active) {
+      field('Plan', active.planId + ' · ' + active.billingCycle);
+      field('Payment method', active.paymentMethod === 'card' ? 'Paystack card' : 'M-Pesa');
+    }
+    field('Reference', reference);
+    setText('payment-guidance', paid ? 'Keep this reference for your records.' :
+      review || status === 'pending' ? 'Do not pay again. Contact support with this reference if confirmation is delayed.' :
+      'If you were charged, contact support with this reference before trying again.');
+    details.showModal();
+  }
+  receiptLink.addEventListener('click', () => {
+    if (pendingCheckout) showDetails(pendingCheckout.reference);
+  });
+
   function renderHistory(current: BillingOverview) {
     historyList.replaceChildren();
     const payments = current.recentPayments;
@@ -909,12 +976,15 @@ const plans = [
       const item = document.createElement('li');
       item.className = 'flex flex-wrap items-center justify-between gap-3 py-3';
       const info = document.createElement('span');
-      const title = entry.status === 'under_review' ? 'Under review' :
-        entry.status === 'success' ? 'Paid' : entry.status === 'failed' ? 'Failed' :
-        entry.status === 'pending' ? 'Pending' : 'Check status';
+      const title = paymentStatus(entry.status);
       info.textContent = [new Date(entry.createdAt).toLocaleDateString('en-KE',{timeZone:'Africa/Nairobi',day:'numeric',month:'short',year:'numeric'}),formatKes(entry.amountKesCents),title].join(' · ');
-      const link = document.createElement('a');
-      link.href = '/billing/return?reference='+encodeURIComponent(entry.reference);
+      const link = document.createElement('button');
+      link.type = 'button';
+      link.setAttribute('aria-haspopup', 'dialog');
+      link.setAttribute('aria-controls', details.id);
+      link.addEventListener('click', () => {
+        if (overview === current) showDetails(entry.reference);
+      });
       link.className = 'text-sm font-semibold text-blue-700 underline dark:text-blue-300';
       link.textContent = entry.status === 'success' ? 'View receipt' : 'View details';
       link.setAttribute('aria-label',link.textContent+' for '+info.textContent+' ending '+entry.reference.slice(-6));
@@ -1129,14 +1199,12 @@ const plans = [
     );
     cancelBtn.disabled = cancelling || submitting || refreshRequired;
     if (!payment) {
-      receiptLink.removeAttribute('href');
       setText('billing-pending-message','');
       return;
     }
     cancellationButton.classList.add('hidden');
     withdraw.hidden = true;
     receiptLink.textContent = payment.status === 'success' && !payment.requiresReconciliation ? 'View receipt' : 'View payment details';
-    receiptLink.href = '/billing/return?reference=' + encodeURIComponent(payment.reference);
     setText(
       'billing-pending-heading',
       payment.requiresReconciliation
@@ -1254,7 +1322,7 @@ const plans = [
     pendingCheckout = null;
     historyList.replaceChildren();
     document.getElementById('billing-pending-payment')?.classList.add('hidden');
-    receiptLink.removeAttribute('href');
+    clearDetails();
     setText('billing-pending-message','');
     setText('history-message','Checking recent payments…');
     withdraw.hidden = true;
@@ -1590,6 +1658,7 @@ const plans = [
         throw new BillingRecoveryRequired(payment.reference);
       const blocker = await recoverCheckout(current, currentToken);
       overview = current;
+      renderHistory(current);
       if (!supportsAnnualBilling(catalog!, current.capabilities)) {
         annualInput.disabled = true;
         selectInput('billingCycle', 'monthly');
@@ -1626,9 +1695,7 @@ const plans = [
   });
   checkoutBtn.addEventListener('click', () => {
     if (pendingCheckout && !submitting && !cancelling)
-      window.location.assign(
-        '/billing/return?reference=' + encodeURIComponent(pendingCheckout.reference)
-      );
+      showDetails(pendingCheckout.reference);
   });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
