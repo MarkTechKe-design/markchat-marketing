@@ -414,3 +414,26 @@ export function trialBillingNote(value: unknown): string {
   return 'Your selected plan is activated after confirmed payment and workspace synchronization.';
 }
 
+
+// A blocked checkout can simply lack a resumable URL. Only explicit
+// settlement evidence should describe the payment as being under review.
+export function workspacePaymentDisplay(
+  reference: string,
+  historyStatus: string | undefined,
+  checkout: Pick<ExistingBillingCheckout, 'reference' | 'status' | 'requiresReconciliation' | 'reconciliationReason'> | null
+) {
+  const active = checkout?.reference === reference ? checkout : null;
+  const status = active?.status ?? historyStatus;
+  const review = historyStatus === 'under_review' ||
+    (active?.requiresReconciliation && (active.reconciliationReason || status !== 'pending'));
+  if (review) return {
+    label: status === 'success' ? 'Received, awaiting review' : 'Under review',
+    paid: false, hold: true,
+  };
+  if (status === 'success') return { label: 'Paid', paid: true, hold: false };
+  if (status === 'pending') return { label: 'Awaiting confirmation', paid: false, hold: true };
+  return {
+    label: status === 'failed' ? 'Failed' : status === 'abandoned' ? 'Abandoned' : 'Check status',
+    paid: false, hold: false,
+  };
+}

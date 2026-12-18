@@ -14,6 +14,7 @@ import {
   billingLoginDestination,
   trialBillingNote,
   formatKes,
+  workspacePaymentDisplay,
 } from '../src/lib/billing-state.ts';
 
 const plans = [
@@ -514,4 +515,17 @@ test('long trials use days and hours without promising a deferred payment', () =
   assert.match(trialBillingNote({isTrial:true,hoursRemaining:671}), /27 days and 23 hours/);
   assert.match(trialBillingNote({isTrial:true,hoursRemaining:24}), /1 day remaining/);
   assert.match(trialBillingNote({isTrial:true,hoursRemaining:25}), /1 day and 1 hour remaining/);
+});
+
+test('blocked payment distinguishes missing confirmation from explicit settlement review', () => {
+  const checkout = { reference: 'workspace_1', status: 'pending', requiresReconciliation: true, reconciliationReason: null };
+  const display = (history, change = {}) => workspacePaymentDisplay(checkout.reference, history, {...checkout, ...change});
+  assert.deepEqual(display('pending'), { label: 'Awaiting confirmation', paid: false, hold: true });
+  assert.deepEqual(display(undefined), display('pending'));
+  assert.equal(display('under_review').label, 'Under review');
+  assert.equal(display('pending', { reconciliationReason: 'subscription_changed' }).label, 'Under review');
+  assert.deepEqual(display('success', { status: 'success' }), { label: 'Received, awaiting review', paid: false, hold: true });
+  assert.deepEqual(workspacePaymentDisplay('workspace_2', 'success', checkout), { label: 'Paid', paid: true, hold: false });
+  assert.equal(workspacePaymentDisplay('workspace_2', 'failed', checkout).label, 'Failed');
+  assert.equal(workspacePaymentDisplay('workspace_2', 'unknown', null).paid, false);
 });
